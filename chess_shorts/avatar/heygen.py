@@ -36,21 +36,33 @@ class HeyGenAvatar:
         r.raise_for_status()
         asset_id = r.json()["data"]["id"]
 
-        if self.cfg.get("talking_photo_id"):
-            character = {"type": "talking_photo", "talking_photo_id": self.cfg["talking_photo_id"]}
-        else:
-            character = {"type": "avatar", "avatar_id": self.cfg["avatar_id"], "avatar_style": "normal"}
-        body = {
-            "video_inputs": [{
-                "character": character,
-                "voice": {"type": "audio", "audio_asset_id": asset_id},
-                "background": {"type": "color", "value": self.cfg.get("background_color", "#f4efe6")},
-            }],
-            "dimension": {"width": 1280, "height": 720},
-        }
-        r = requests.post(GENERATE, headers=self._headers(), json=body, timeout=60)
-        r.raise_for_status()
-        video_id = r.json()["data"]["video_id"]
+        # Photo avatars (looks) are accepted as talking photos by some accounts and as
+        # avatars by others, so try the configured form first and fall back to the other.
+        look = self.cfg.get("talking_photo_id") or self.cfg.get("avatar_id")
+        forms = [{"type": "talking_photo", "talking_photo_id": look},
+                 {"type": "avatar", "avatar_id": look, "avatar_style": "normal"}]
+        if not self.cfg.get("talking_photo_id"):
+            forms.reverse()
+        errors = []
+        video_id = None
+        for character in forms:
+            body = {
+                "video_inputs": [{
+                    "character": character,
+                    "voice": {"type": "audio", "audio_asset_id": asset_id},
+                    "background": {"type": "color", "value": self.cfg.get("background_color", "#f4efe6")},
+                }],
+                "dimension": {"width": 1280, "height": 720},
+            }
+            r = requests.post(GENERATE, headers=self._headers(), json=body, timeout=60)
+            if r.ok:
+                video_id = r.json()["data"]["video_id"]
+                break
+            errors.append(f"{character['type']}: HTTP {r.status_code} {r.text[:300]}")
+            if r.status_code not in (400, 404, 422):
+                break
+        if not video_id:
+            raise RuntimeError("HeyGen rejected the render: " + " | ".join(errors))
 
         deadline = time.time() + self.cfg.get("timeout_seconds", 900)
         while time.time() < deadline:
