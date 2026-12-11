@@ -48,8 +48,10 @@ def _print_script(job: J.Job) -> None:
         mv = " ".join(line.moves[ply:ply + int(b["plies"])])
         ply += int(b["plies"])
         print(f"  {i + 1}. {b['text']}" + (f"   [{mv}]" if mv else ""))
-    errs = job.read_json("validation.json")["errors"]
-    print("\nValidator: " + ("OK" if not errs else "; ".join(errs)))
+    v = job.read_json("validation.json")
+    print("\nValidator: " + ("OK" if not v["errors"] else "; ".join(v["errors"])))
+    for w in v.get("warnings", []):
+        print("Check:     " + w)
 
 
 def cmd_review(cfg, job_id):
@@ -93,6 +95,15 @@ def main(argv=None):
     up.add_argument("job_id")
     up.add_argument("--at", help="publish time, ISO 8601 e.g. 2027-01-05T17:00:00Z")
     sub.add_parser("auth").add_argument("language")
+    ip = sub.add_parser("import-puzzles", help="pick puzzles from the Lichess puzzle dump")
+    ip.add_argument("dump", help="path to lichess_db_puzzle.csv.zst (or an unpacked .csv)")
+    ip.add_argument("--themes", default="", help="comma list, e.g. fork,pin,backRankMate")
+    ip.add_argument("--rating", default="800-1600", help="min-max puzzle rating")
+    ip.add_argument("--min-popularity", type=int, default=80)
+    ip.add_argument("--min-plays", type=int, default=500)
+    ip.add_argument("--max-plies", type=int, default=8)
+    ip.add_argument("--limit", type=int, default=100)
+    sub.add_parser("lichess-stats", help="real-game stats for a trap").add_argument("line_id")
     run = sub.add_parser("run")
     _add_params(run)
     run.add_argument("--auto-approve", action="store_true", help="skip human review (testing only)")
@@ -126,6 +137,20 @@ def main(argv=None):
     elif a.cmd == "auth":
         from .upload.youtube import authorize
         print("Authorised channel:", authorize(cfg, a.language))
+    elif a.cmd == "import-puzzles":
+        from pathlib import Path
+        from .lichess import import_puzzles
+        lo, hi = (int(x) for x in a.rating.split("-"))
+        n = import_puzzles(Path(a.dump), [t for t in a.themes.split(",") if t], lo, hi, a.min_popularity,
+                           a.min_plays, a.max_plies, a.limit)
+        print(f"Added {n} puzzles to data/puzzles_lichess.yaml. List them with: chess-shorts lines")
+    elif a.cmd == "lichess-stats":
+        import json as _json
+        from .lichess import Explorer, explorer_facts
+        from .lines import get_line
+        line = get_line(a.line_id)
+        for level in ("beginner", "intermediate", "advanced"):
+            print(level, _json.dumps(explorer_facts(line, level, Explorer()), indent=2))
     elif a.cmd == "run":
         job = pipeline.draft(cfg, a.line_id, _params(cfg, a))
         _print_script(job)

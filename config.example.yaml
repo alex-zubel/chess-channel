@@ -4,6 +4,7 @@ providers:
   script: claude        # claude | template (offline, for testing)
   voice: elevenlabs     # elevenlabs | piper | espeak
   avatar: heygen        # heygen | static (offline placeholder)
+  critic: claude        # claude | none — independent AI fact-check of the explanation
 
 claude:
   model: claude-sonnet-5-5

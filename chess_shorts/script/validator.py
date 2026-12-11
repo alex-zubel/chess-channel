@@ -14,6 +14,18 @@ PIECE_WIN = {
 }
 SQUARE = re.compile(r"\b([a-h][1-8])\b")
 
+# Tactic words (en / ru / es) -> the Lichess-style motif that must exist in the line.
+TACTIC_WORDS = {
+    "fork": r"\bfork(s|ed|ing)?\b|double attack|вилк|horquilla|ataque doble",
+    "pin": r"\bpin(s|ned|ning)?\b|связк|clavad",
+    "skewer": r"\bskewer|сквозн|enfilada",
+    "discoveredAttack": r"\bdiscovered\b|вскрыт|descubiert",
+    "doubleCheck": r"double check|двойн\w* шах|jaque doble",
+    "smotheredMate": r"smothered|сп[её]рт\w* мат|mate de la coz|mate ahogado",
+    "backRankMate": r"back[- ]rank|последн\w* горизонтал|mate del pasillo",
+}
+PERCENT = re.compile(r"(\d{1,3}(?:[.,]\d)?)\s?(?:%|percent|процент|por ciento)", re.I)
+
 
 def validate_script(script: dict, line: Line, facts: dict, params: dict) -> list[str]:
     errors: list[str] = []
@@ -66,7 +78,39 @@ def validate_script(script: dict, line: Line, facts: dict, params: dict) -> list
     bad = sorted({s for s in SQUARE.findall(text.lower()) if s not in allowed})
     if bad:
         errors.append(f"squares not in this line: {', '.join(bad)}")
+
+    # Every tactic named must actually occur (motif detector + Lichess puzzle themes).
+    present = set(facts.get("motifs_all", []))
+    if "motifs_all" in facts:
+        for motif, pattern in TACTIC_WORDS.items():
+            if re.search(pattern, text, re.I) and motif not in present:
+                errors.append(f"script names a {motif} but none occurs in this line "
+                              f"(found: {', '.join(sorted(present)) or 'none'})")
+
+    # Every percentage must come from Lichess data.
+    lich = facts.get("lichess") or {}
+    real = [v for v in (lich.get("key_move_played_pct"), lich.get("trap_side_score_pct_after_key_move")) if v is not None]
+    for raw in PERCENT.findall(text + " " + script.get("title", "")):
+        value = float(raw.replace(",", "."))
+        if not any(abs(value - r) <= 3 for r in real):
+            errors.append(f"'{raw}%' is not backed by Lichess data (known: {', '.join(f'{r}%' for r in real) or 'none'})")
     return errors
+
+
+def soft_warnings(script: dict, line: Line, facts: dict) -> list[str]:
+    """Issues for the reviewer to look at; they do not block approval."""
+    warnings = []
+    lich = facts.get("lichess") or {}
+    name = lich.get("opening_name")
+    if name and line.kind == "trap":
+        family = name.split(":")[0].strip().lower()
+        blob = (script.get("title", "") + " " + script.get("description", "")).lower()
+        if family not in blob:
+            warnings.append(f"Lichess names this opening '{name}'; title/description do not mention '{family}'")
+    if lich.get("games_at_key_position") is not None and lich["games_at_key_position"] < 200:
+        warnings.append(f"only {lich['games_at_key_position']} Lichess games reach the key position at this level; "
+                        "the trap is rare in practice")
+    return warnings
 
 
 def sq_name(sq: int) -> str:

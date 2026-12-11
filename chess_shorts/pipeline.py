@@ -1,9 +1,14 @@
 """The steps, each runnable on its own: draft -> review -> render -> upload."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from . import jobs as J
+from .lichess import Explorer, explorer_facts
+from .script.critic import critique
+from .script.validator import soft_warnings
+from .tactics import all_motifs, line_motifs
 from .avatar import get_avatar
 from .board import BoardRenderer, move_schedule
 from .compose import caption_png, compose, subtitles_ass
@@ -28,6 +33,15 @@ def draft(cfg: dict, line_id: str, params: dict, job: J.Job | None = None, log=p
     job = job or J.new_job(line_id, params)
     log(f"[{job.id}] analysing with Stockfish ...")
     facts = analyse_line(line)
+    facts["motifs"] = line_motifs(line)
+    facts["motifs_all"] = sorted(all_motifs(line, facts["motifs"]))
+    facts["lichess"] = None
+    if line.kind == "trap":
+        if os.environ.get("LICHESS_TOKEN"):
+            log(f"[{job.id}] querying the Lichess opening explorer ...")
+            facts["lichess"] = explorer_facts(line, job.params.get("level", "beginner"), Explorer())
+        else:
+            log(f"[{job.id}] LICHESS_TOKEN not set: no real-game statistics for this script")
     job.write_json("facts.json", facts)
 
     notes = list(job.review_notes)
@@ -41,7 +55,11 @@ def draft(cfg: dict, line_id: str, params: dict, job: J.Job | None = None, log=p
         log(f"[{job.id}] validator: " + "; ".join(errors))
         notes = notes + [f"Previous draft was rejected by the validator: {e}" for e in errors]
     job.write_json("script.json", script)
-    job.write_json("validation.json", {"errors": errors})
+    warnings = soft_warnings(script, line, facts) if not errors else []
+    if not errors and cfg.get("providers", {}).get("critic", "none") == "claude":
+        log(f"[{job.id}] independent critic reviewing the explanation ...")
+        warnings += critique(script, line, facts, cfg)
+    job.write_json("validation.json", {"errors": errors, "warnings": warnings})
     job.set_status("drafted", "validator errors: " + "; ".join(errors) if errors else "valid")
     return job
 
@@ -61,8 +79,10 @@ def reject(job: J.Job, note: str) -> None:
 def revalidate(job: J.Job) -> list[str]:
     """After a human edits script.json by hand."""
     line = get_line(job.source_id)
-    errors = validate_script(job.read_json("script.json"), line, job.read_json("facts.json"), job.params)
-    job.write_json("validation.json", {"errors": errors})
+    script, facts = job.read_json("script.json"), job.read_json("facts.json")
+    errors = validate_script(script, line, facts, job.params)
+    job.write_json("validation.json", {"errors": errors,
+                                       "warnings": soft_warnings(script, line, facts) if not errors else []})
     return errors
 
 
@@ -84,7 +104,7 @@ def render(cfg: dict, job: J.Job, log=print) -> Path:
         nar.save(narration_file)
 
     log(f"[{job.id}] board animation ...")
-    times = move_schedule(line, beats, nar.beat_starts, nar.beat_ends)
+    times = move_schedule(line, beats, nar.beat_starts, nar.beat_ends, nar.words)
     theme = cfg.get("render", {}).get("board_theme", "classic")
     board_mp4 = BoardRenderer(line, theme).render(times, nar.duration + 0.6, work / "board.mp4",
                                                   cfg.get("render", {}).get("fps", 30))

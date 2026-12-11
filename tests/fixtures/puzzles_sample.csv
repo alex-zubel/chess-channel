@@ -1,0 +1,4 @@
+PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags,DailyDate
+TEST1,6k1/5ppp/8/8/8/8/1q3PPP/3R2K1 b - - 0 1,b2a2 d1d8,900,80,95,5000,backRankMate endgame mate mateIn1 oneMove short,https://lichess.org/example#1,,
+TEST2,6k1/5ppp/8/8/8/8/1q3PPP/3R2K1 b - - 0 1,b2a2 d1d8,2400,80,95,5000,backRankMate mate mateIn1,https://lichess.org/example#2,,
+TEST3,6k1/5ppp/8/8/8/8/1q3PPP/3R2K1 b - - 0 1,b2a2 d1d8,900,80,10,5000,backRankMate mate mateIn1,https://lichess.org/example#3,,

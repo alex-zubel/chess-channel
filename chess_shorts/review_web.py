@@ -15,7 +15,7 @@ from .lines import get_line
 
 CSS = """body{font:15px/1.5 system-ui,sans-serif;max-width:980px;margin:24px auto;padding:0 16px;color:#222}
 .job{border:1px solid #ddd;border-radius:10px;padding:16px;margin:16px 0;display:grid;grid-template-columns:300px 1fr;gap:20px}
-.beat{margin:6px 0}.mv{color:#8a5a00;font-family:monospace}.err{color:#b00020}
+.beat{margin:6px 0}.mv{color:#8a5a00;font-family:monospace}.err{color:#b00020}.warn{color:#8a5a00;background:#fff6dd;padding:4px 8px;border-radius:6px;margin:4px 0}
 textarea{width:100%;height:60px}button{padding:8px 16px;margin-right:8px;border-radius:6px;border:1px solid #888;cursor:pointer}
 .ok{background:#1f7a3a;color:#fff;border-color:#1f7a3a}.no{background:#fff}"""
 
@@ -24,7 +24,17 @@ def _job_html(job: J.Job) -> str:
     line = get_line(job.source_id)
     script = job.read_json("script.json")
     facts = job.read_json("facts.json")
-    errors = job.read_json("validation.json")["errors"]
+    validation = job.read_json("validation.json")
+    errors, warnings = validation["errors"], validation.get("warnings", [])
+    lich = facts.get("lichess") or {}
+    stats = ""
+    if lich.get("games_at_key_position"):
+        stats = (f"<p>Lichess ({lich['rating_buckets']}): {html.escape(str(lich.get('opening_name')))}; "
+                 f"{lich['games_at_key_position']:,} games reach the key position, "
+                 f"{lich['key_move_played_pct']}% play the key move</p>")
+    if line.source_url:
+        stats += f"<p><a href='{html.escape(line.source_url)}'>Lichess puzzle</a>, rating {line.rating}</p>"
+    motifs = ", ".join(facts.get("motifs_all", [])) or "none"
     board = line.boards()[-1]
     svg = chess.svg.board(board, size=300, orientation=chess.BLACK if line.side == "black" else chess.WHITE,
                           lastmove=line.uci_moves()[-1] if line.moves else None)
@@ -35,8 +45,9 @@ def _job_html(job: J.Job) -> str:
         beats.append(f"<div class=beat>{html.escape(b['text'])} <span class=mv>{html.escape(mv)}</span></div>")
     words = sum(len(b["text"].split()) for b in script["beats"])
     err = "".join(f"<div class=err>Validator: {html.escape(e)}</div>" for e in errors)
+    err += "".join(f"<div class=warn>Check: {html.escape(w)}</div>" for w in warnings)
     return f"""<div class=job><div>{svg}<p><b>{html.escape(line.name)}</b><br>{html.escape(line.numbered())}</p>
-<p>Engine: {html.escape(facts['outcome'])}</p></div><div>
+<p>Engine: {html.escape(facts['outcome'])}<br>Motifs: {html.escape(motifs)}</p>{stats}</div><div>
 <h3>{html.escape(script['title'])}</h3><p><i>Caption:</i> {html.escape(script['screen_title'])} ·
 {job.params['language']} · {job.params['level']} · {job.params['duration_s']}s · {words} words</p>
 {''.join(beats)}{err}

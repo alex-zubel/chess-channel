@@ -57,13 +57,30 @@ class PieceSet:
         return self.cache[key]
 
 
-def move_schedule(line: Line, beats: list[dict], starts: list[float], ends: list[float]) -> list[float]:
-    """Start time of each ply: spread the plies of each beat across the time it is spoken."""
+def move_schedule(line: Line, beats: list[dict], starts: list[float], ends: list[float],
+                  words: list[dict] | None = None) -> list[float]:
+    """Start time of each ply. Each move lands on the spoken word that names its target
+    square ("knight takes E5" -> the moment "e5" is said); if the narration does not name
+    it, the beat's remaining plies are spread evenly over what is left of the beat."""
     times, ply = [], 0
+    moves = line.uci_moves()
     for beat, s, e in zip(beats, starts, ends):
         n = int(beat["plies"])
+        beat_words = [w for w in (words or []) if s - 0.05 <= w["s"] < e + 0.05]
+        cursor = 0                       # only search forward, so repeated squares keep order
         for j in range(n):
-            times.append(s + (e - s) * (j + 0.15) / n)
+            target = chess.square_name(moves[ply].to_square)
+            hit = None
+            for idx in range(cursor, len(beat_words)):
+                if target in beat_words[idx]["w"].lower():
+                    hit = idx
+                    break
+            if hit is not None:
+                times.append(max(beat_words[hit]["s"] - 0.15, times[-1] + SLIDE_S if times else 0))
+                cursor = hit + 1
+            else:
+                last = times[-1] + SLIDE_S if times and times[-1] >= s else s
+                times.append(last + (e - last) * 0.15 / max(n - j, 1))
             ply += 1
     return times[: len(line.moves)]
 

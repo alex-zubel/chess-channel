@@ -23,7 +23,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 cp config.example.yaml config.yaml
 cp .env.example .env                     # add API keys
-pytest                                   # 12 tests, no API keys needed
+pytest                                   # 18 tests, no API keys needed
 ```
 
 Keys needed for the default (hybrid) setup:
@@ -34,6 +34,7 @@ Keys needed for the default (hybrid) setup:
 | `ELEVENLABS_API_KEY` + `elevenlabs.voice_id` | Narration | elevenlabs.io (paid plan for commercial use) |
 | `HEYGEN_API_KEY` + `heygen.avatar_id` or `talking_photo_id` | Talking presenter | app.heygen.com, API settings |
 | `youtube.client_secrets` | Uploads | Google Cloud console, OAuth client (Desktop app) |
+| `LICHESS_TOKEN` | Opening names and real-game statistics | lichess.org, free account |
 
 ## Try it offline first
 
@@ -74,6 +75,25 @@ Rejecting a script requires a note; the note is fed into the next draft automati
 | `--cta` | subscribe, lead_magnet, none |
 
 Defaults live in `config.yaml` under `defaults`.
+
+## Lichess: the primary source
+
+- **Traps:** with `LICHESS_TOKEN` set (free token, no scopes: lichess.org/account/oauth/token/create),
+  every draft queries the Lichess opening explorer at the audience's rating level for the official
+  opening name, how many games reach the trap, and how often players actually fall for it.
+  `chess-shorts lichess-stats mortimer-trap` shows the numbers for all three levels.
+- **Puzzles:** download `lichess_db_puzzle.csv.zst` from database.lichess.org (CC0), then e.g.
+  `chess-shorts import-puzzles lichess_db_puzzle.csv.zst --themes fork,pin,backRankMate --rating 800-1600 --limit 50`.
+  Imported puzzles keep their Lichess themes, rating and link, and the description credits Lichess.
+
+## Explanation checks
+
+1. `tactics.py` detects the motifs that really occur (fork, pin, discovered attack, double check,
+   smothered and back-rank mate), named like Lichess themes; puzzle themes are added on top.
+2. The validator rejects scripts that name a tactic not in that list, or quote a percentage
+   Lichess data does not back.
+3. With `providers.critic: claude`, an independent model fact-checks each explanation against the
+   engine analysis; its findings show as warnings on the review page.
 
 ## Adding content
 

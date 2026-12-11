@@ -47,6 +47,9 @@ Hard rules:
 - Spell moves out for speech ("knight takes e5", "queen a5 check"), never "Nxe5".
 - The first beat is a hook under 12 words that creates curiosity, with plies = 0.
 - Every move of the line must be played: the "plies" values must sum exactly to the total given, in order.
+- Name a tactic (fork, pin, discovered attack, back-rank mate...) only if it appears in the motifs given.
+- Use a percentage or statistic only if it appears in the Lichess facts given, rounded honestly.
+- Explain WHY the key move fails using the engine facts and motifs, not general opening clichés.
 - Hit the word budget within 10 percent.
 - Return ONLY a JSON object, no prose around it."""
 
@@ -66,7 +69,11 @@ Content
 - Key move (ply index {line.key_ply}, 0-based): {line.moves[line.key_ply]}
 - The viewer plays: {line.side}
 - Idea: {line.idea}
-- Engine facts (Stockfish): {json.dumps(facts)}
+- Engine facts (Stockfish): {json.dumps({k: v for k, v in facts.items() if k not in ("motifs", "lichess", "motifs_all")})}
+- Tactical motifs per move (detected in code{", plus Lichess puzzle themes" if line.themes else ""}): {json.dumps([m for m in facts.get("motifs", []) if m["motifs"]])}
+- All motifs you may name: {", ".join(facts.get("motifs_all", [])) or "none"}
+- Lichess real-game facts: {json.dumps(facts.get("lichess") or {}) if facts.get("lichess") else "none available; use no statistics"}
+{f"- Lichess puzzle: rating {line.rating}, source {line.source_url}. Credit it in the description as 'Puzzle from Lichess.org ({line.source_url})'." if line.source_url else ""}
 {f"- Start position FEN: {line.fen}" if line.fen else ""}
 
 Settings
@@ -127,7 +134,11 @@ def generate_with_template(line: Line, facts: dict, params: dict) -> dict:
     k = line.key_ply
     setup_moves = [spoken_move(m) for m in line.moves[:k]]
     rest = [spoken_move(m) for m in line.moves[k + 1:]]
-    hook = ("This free pawn is poisoned!" if line.kind == "trap" else "Can you find the winning move?")
+    pct = (facts.get("lichess") or {}).get("key_move_played_pct")
+    if line.kind == "trap":
+        hook = f"{round(pct)}% of players fall for this!" if pct else "This free pawn is poisoned!"
+    else:
+        hook = "Can you find the winning move?"
     beats = [{"text": hook, "plies": 0}]
     if setup_moves:
         beats.append({"text": "The game starts: " + ", ".join(setup_moves) + ".", "plies": k})

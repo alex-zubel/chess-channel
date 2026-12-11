@@ -84,3 +84,82 @@ def test_review_page_renders(tmp_path, monkeypatch, mortimer):
     job.write_json("validation.json", {"errors": []})
     html = _job_html(job)
     assert "Approve" in html and line.name in html
+
+
+# ------------------------------------------------------------ explanation checks
+
+from chess_shorts.tactics import line_motifs, all_motifs
+
+
+def _facts_with_motifs(line, facts):
+    f = dict(facts)
+    f["motifs"] = line_motifs(line)
+    f["motifs_all"] = sorted(all_motifs(line, f["motifs"]))
+    return f
+
+
+def test_motifs_found_in_book():
+    names = lambda lid: all_motifs(get_line(lid), line_motifs(get_line(lid)))
+    assert "fork" in names("mortimer-trap")
+    assert "smotheredMate" in names("blackburne-shilling")
+    assert "backRankMate" in names("englund-gambit-trap")
+
+
+def test_validator_accepts_real_tactic_and_rejects_invented_one(mortimer):
+    line, facts = mortimer
+    f = _facts_with_motifs(line, facts)
+    script = generate_with_template(line, facts, PARAMS)
+    script["beats"][-2]["text"] = "Queen a5 is a fork: check and the knight on e5."
+    assert validate_script(script, line, f, PARAMS) == []
+    script["beats"][-2]["text"] = "Queen a5 is a skewer through the king."
+    assert any("skewer" in e for e in validate_script(script, line, f, PARAMS))
+
+
+def test_percentages_must_come_from_lichess(mortimer):
+    line, facts = mortimer
+    f = _facts_with_motifs(line, facts)
+    f["lichess"] = {"key_move_played_pct": 38.5, "trap_side_score_pct_after_key_move": 61.0}
+    script = generate_with_template(line, f, PARAMS)
+    assert script["beats"][0]["text"].startswith("38%") or script["beats"][0]["text"].startswith("39%")
+    assert validate_script(script, line, f, PARAMS) == []
+    script["beats"][0]["text"] = "70% of players fall for this!"
+    assert any("not backed by Lichess" in e for e in validate_script(script, line, f, PARAMS))
+
+
+class FakeExplorer:
+    """Answers in the explorer's JSON shape: counts per move, and the opening name."""
+    def query(self, fen, ratings, play=""):
+        import chess
+        board = chess.Board(fen)
+        line = get_line("mortimer-trap")
+        boards = [b.fen() for b in line.boards()]
+        i = boards.index(board.fen())
+        if i == len(line.moves):
+            return {"white": 0, "draws": 0, "black": 0, "moves": [], "opening": None}
+        nxt = line.uci_moves()[i].uci()
+        return {"white": 400, "draws": 50, "black": 550,
+                "moves": [{"uci": nxt, "san": line.moves[i], "white": 150, "draws": 20, "black": 230},
+                          {"uci": "a2a3", "san": "a3", "white": 250, "draws": 30, "black": 320}],
+                "opening": {"eco": "C65", "name": "Ruy Lopez: Berlin Defense"} if i >= 5 else None}
+
+
+def test_explorer_facts():
+    from chess_shorts.lichess import explorer_facts
+    f = explorer_facts(get_line("mortimer-trap"), "beginner", FakeExplorer())
+    assert f["opening_name"] == "Ruy Lopez: Berlin Defense"
+    assert f["games_at_key_position"] == 1000
+    assert f["key_move_played_pct"] == 40.0
+    assert f["trap_side_score_pct_after_key_move"] == 57.5   # black wins 550 + half of 50 draws, of 1000
+
+
+@pytest.mark.parametrize("name", ["puzzles_sample.csv", "puzzles_sample.csv.zst"])
+def test_import_puzzles(tmp_path, name):
+    import yaml
+    from pathlib import Path
+    from chess_shorts.lichess import import_puzzles
+    out = tmp_path / "p.yaml"
+    n = import_puzzles(Path(__file__).parent / "fixtures" / name, ["backRankMate"], 800, 1600, out=out)
+    assert n == 1                                    # TEST2 too hard, TEST3 unpopular
+    p = yaml.safe_load(out.read_text())["puzzles"][0]
+    assert p["moves"] == ["Qa2", "Rd8#"] and p["side"] == "white" and p["key_ply"] == 1
+    assert "backRankMate" in p["themes"] and p["source_url"].endswith("TEST1")

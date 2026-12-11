@@ -23,6 +23,9 @@ class Line:
     side: str
     opening: str = ""
     fen: str | None = None
+    themes: list[str] | None = None      # Lichess puzzle themes (ground truth for explanations)
+    rating: int | None = None
+    source_url: str | None = None
 
     def start_board(self) -> chess.Board:
         return chess.Board(self.fen) if self.fen else chess.Board()
@@ -60,17 +63,25 @@ class Line:
         return " ".join(parts)
 
 
+LICHESS_PUZZLES = ROOT / "data" / "puzzles_lichess.yaml"
+
+
 def load_book() -> dict[str, Line]:
-    data = yaml.safe_load(BOOK.read_text(encoding="utf-8"))
+    """Curated traps + hand-picked puzzles, then puzzles imported from the Lichess database."""
+    sources = [yaml.safe_load(BOOK.read_text(encoding="utf-8"))]
+    if LICHESS_PUZZLES.exists():
+        sources.append(yaml.safe_load(LICHESS_PUZZLES.read_text(encoding="utf-8")) or {})
     lines: dict[str, Line] = {}
-    for kind, key in (("trap", "traps"), ("puzzle", "puzzles")):
-        for item in data.get(key, []):
-            lines[item["id"]] = Line(
-                id=item["id"], name=item["name"], kind=kind, moves=list(item["moves"]),
-                key_ply=int(item.get("key_ply", 0)), idea=" ".join(item["idea"].split()),
-                level=item.get("level", "beginner"), side=item.get("side", "white"),
-                opening=item.get("opening", ""), fen=item.get("fen"),
-            )
+    for data in sources:
+        for kind, key in (("trap", "traps"), ("puzzle", "puzzles")):
+            for item in data.get(key, []):
+                lines[item["id"]] = Line(
+                    id=item["id"], name=item["name"], kind=kind, moves=list(item["moves"]),
+                    key_ply=int(item.get("key_ply", 0)), idea=" ".join(item["idea"].split()),
+                    level=item.get("level", "beginner"), side=item.get("side", "white"),
+                    opening=item.get("opening", ""), fen=item.get("fen"),
+                    themes=item.get("themes"), rating=item.get("rating"), source_url=item.get("source_url"),
+                )
     return lines
 
 
