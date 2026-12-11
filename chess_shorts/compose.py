@@ -11,49 +11,38 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
-from .board import _font
+from .fonts import montserrat
 
 W, H = 1080, 1920
 TOP_H = 840
 BOARD_Y = TOP_H
 AVATAR_W = 630                  # presenter column; a 3:4 portrait at 840 tall is exactly 630 wide
 LOG_X, LOG_Y = 652, 56          # move log position (it is 400 wide)
-TITLE_Y = 600
+TITLE_Y = 500
 TITLE_IN, TITLE_OUT = 0.25, 2.9  # seconds: title fades in, then out
 SUB_Y = 712                     # top of the subtitle strip (120 tall) near the bottom of the top panel
 CANVAS = (38, 36, 33)
 
 
-def title_png(text: str, out: Path) -> Path:
-    """Transparent title card: black word boxes with white text."""
-    font = _font(64)
+def title_png(text: str, out: Path, kicker: str = "OPENING TRAP") -> Path:
+    """Transparent title card: a small yellow kicker above a big white title with a soft shadow."""
+    big = montserrat(92)
     probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
-    words = text.split()
-    gap, pad, row_h = 14, 18, 92
-    widths = [int(probe.textlength(w, font=font)) + 2 * pad for w in words]
-    rows, cur, cur_w = [], [], 0
-    for w, wd in zip(words, widths):
-        if cur and cur_w + wd + gap > W - 100:
-            rows.append(cur)
-            cur, cur_w = [], 0
-        cur.append((w, wd))
-        cur_w += wd + gap
-    rows.append(cur)
-    if len(rows) > 2:
-        return title_png(" ".join(words[: max(2, len(words) * 2 // len(rows))]), out)
-    img = Image.new("RGBA", (W, row_h * len(rows) + 12), (0, 0, 0, 0))
+    size = 92
+    while probe.textlength(text, font=big) > W - 100 and size > 52:   # long names shrink to fit one line
+        size -= 6
+        big = montserrat(size)
+    small = montserrat(34, 800)
+    img = Image.new("RGBA", (W, 200), (0, 0, 0, 0))
+    shadow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).text((W / 2 + 4, 134), text, font=big, fill=(0, 0, 0, 160), anchor="mm")
+    img.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(6)))
     d = ImageDraw.Draw(img)
-    y = 6
-    for row in rows:
-        total = sum(wd for _, wd in row) + gap * (len(row) - 1)
-        x = (W - total) // 2
-        for w, wd in row:
-            d.rectangle([x, y, x + wd, y + row_h - 10], fill=(12, 12, 12, 255))
-            d.text((x + pad, y + (row_h - 10) / 2), w, font=font, fill=(255, 255, 255, 255), anchor="lm")
-            x += wd + gap
-        y += row_h
+    d.text((W / 2, 52), kicker.upper(), font=small, fill=(255, 214, 0, 255), anchor="mm",
+           stroke_width=3, stroke_fill=(0, 0, 0, 255))
+    d.text((W / 2, 130), text, font=big, fill=(255, 255, 255, 255), anchor="mm")
     img.save(out)
     return out
 
@@ -102,7 +91,8 @@ def compose(avatar_mp4: Path, board_mp4: Path, movelog_mov: Path, title: Path, s
         f"[c1][sharp]overlay=x=({AVATAR_W}-w)/2:y=0:eof_action=repeat[c2];"
         f"[c2][3:v]overlay=x={LOG_X}:y={LOG_Y}:eof_action=repeat[c3];"
         f"[4:v]format=rgba,fade=in:st={TITLE_IN}:d=0.35:alpha=1,fade=out:st={TITLE_OUT}:d=0.45:alpha=1[t];"
-        f"[c3][t]overlay=x=0:y={TITLE_Y}[c4];"
+        # the title slides up 40 px while it fades in
+        f"[c3][t]overlay=x=0:y='{TITLE_Y}+40*max(0,1-(t-{TITLE_IN})/0.35)':eval=frame[c4];"
         f"[2:v]scale={W}:{W}[bd];[c4][bd]overlay=0:{BOARD_Y}:eof_action=repeat[c5];"
         f"[c5][5:v]overlay=x=0:y={SUB_Y}:eof_action=pass[v]"
     )

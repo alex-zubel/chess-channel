@@ -119,7 +119,8 @@ def render(cfg: dict, job: J.Job, log=print) -> Path:
         get_avatar(cfg).make_clip(nar.audio, avatar_mp4)
 
     log(f"[{job.id}] composing ...")
-    title = title_png(script["screen_title"], work / "title.png")
+    kicker = "Opening trap" if line.kind == "trap" else "Chess puzzle"
+    title = title_png(script["screen_title"], work / "title.png", kicker)
     subs = SubtitleTrack(nar.words).render(length, work / "subs.mov", fps)
     out = job.path("short.mp4")
     compose(avatar_mp4, board_mp4, movelog_mov, title, subs, nar.audio, out, length,

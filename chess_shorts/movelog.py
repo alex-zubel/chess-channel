@@ -1,15 +1,17 @@
 """Move log panel shown next to the presenter, styled like a chess site's move list:
-numbered rows, White and Black columns, figurines for pieces, the latest move
-highlighted. Rendered as a transparent video so it can sit over any background."""
+numbered rows, White and Black columns, piece icons drawn with the same artwork as
+the board, the latest move highlighted. Rendered as a transparent video so it can
+sit over any background."""
 from __future__ import annotations
 
 import subprocess
 from pathlib import Path
 
 import chess
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
-from .board import SLIDE_S, _font
+from .board import SLIDE_S, PieceSet
+from .fonts import inter
 from .lines import Line
 
 WIDTH = 400
@@ -17,20 +19,22 @@ ROW_H = 60
 PAD = 10
 MAX_ROWS = 10
 RADIUS = 18
-ROW_BG = ((38, 36, 33, 232), (46, 44, 41, 232))
-NUM = (150, 146, 140, 255)
-TEXT = (222, 218, 210, 255)
-LATEST_BG = (255, 214, 64, 70)
+ICON = 38
+ROW_BG = ((30, 29, 27, 235), (42, 40, 37, 235))
+NUM = (140, 136, 130, 255)
+TEXT = (226, 222, 214, 255)
+LATEST_BG = (255, 200, 60, 90)
 LATEST_TEXT = (255, 255, 255, 255)
-
-# White moves get solid figurines, Black moves outlined ones (as on chess sites).
-FIG_WHITE = {"K": "♚", "Q": "♛", "R": "♜", "B": "♝", "N": "♞"}
-FIG_BLACK = {"K": "♔", "Q": "♕", "R": "♖", "B": "♗", "N": "♘"}
+HALO = (225, 220, 210)
 
 
-def figurine(san: str, white: bool) -> str:
-    table = FIG_WHITE if white else FIG_BLACK
-    return table[san[0]] + san[1:] if san and san[0] in table else san
+def _with_halo(icon: Image.Image) -> Image.Image:
+    """Black pieces get a light outline so they read on the dark panel."""
+    alpha = icon.split()[3].filter(ImageFilter.MaxFilter(5))
+    out = Image.new("RGBA", icon.size, HALO + (0,))
+    out.putalpha(alpha)
+    out.alpha_composite(icon)
+    return out
 
 
 def rows_for(line: Line) -> list[dict]:
@@ -41,7 +45,7 @@ def rows_for(line: Line) -> list[dict]:
         white = board.turn == chess.WHITE
         if white or not rows:
             rows.append({"num": board.fullmove_number, "white": None, "black": None})
-        rows[-1]["white" if white else "black"] = (ply, figurine(san, white))
+        rows[-1]["white" if white else "black"] = (ply, san, white)
         board.push_san(san)
     return rows
 
@@ -51,8 +55,13 @@ class MoveLog:
         self.rows = rows_for(line)
         n = min(len(self.rows), MAX_ROWS)
         self.height = PAD * 2 + ROW_H * max(n, 1)
-        self.f_num = _font(28, bold=False)
-        self.f_move = _font(32)
+        self.f_num = inter(26, "Medium")
+        self.f_move = inter(31, "SemiBold")
+        pieces = PieceSet(ICON * 2)
+        self.icons = {}
+        for sym in "KQRBNkqrbn":
+            icon = pieces.get(chess.Piece.from_symbol(sym)).resize((ICON, ICON), Image.LANCZOS)
+            self.icons[sym] = icon if sym.isupper() else _with_halo(icon)
 
     def frame(self, shown: int) -> Image.Image:
         """Panel with the first `shown` plies visible; the last one highlighted."""
@@ -64,7 +73,7 @@ class MoveLog:
             return img                       # nothing played yet: no panel
         # the panel grows a row at a time as moves are played
         d.rounded_rectangle([0, 0, WIDTH - 1, PAD * 2 + ROW_H * len(visible) - 1], radius=RADIUS, fill=ROW_BG[0])
-        col_num, col_w, col_b = 18, 96, 252
+        col_num, col_w, col_b = 20, 86, 240
         for i, row in enumerate(visible):
             y = PAD + i * ROW_H
             if i % 2:
@@ -75,15 +84,20 @@ class MoveLog:
                     if col == col_w and row["black"]:
                         d.text((col, y + ROW_H / 2), "…", font=self.f_move, fill=NUM, anchor="lm")
                     continue
-                ply, text = cell
+                ply, san, white = cell
                 if ply >= shown:
                     continue
                 latest = ply == shown - 1
+                piece = san[0] if san[0] in "KQRBN" else None
+                text = san[1:] if piece else san
+                width = (ICON + 2 if piece else 0) + d.textlength(text, font=self.f_move)
                 if latest:
-                    w = d.textlength(text, font=self.f_move)
-                    d.rounded_rectangle([col - 10, y + 8, col + w + 10, y + ROW_H - 8], radius=8, fill=LATEST_BG)
-                d.text((col, y + ROW_H / 2), text, font=self.f_move,
-                       fill=LATEST_TEXT if latest else TEXT, anchor="lm")
+                    d.rounded_rectangle([col - 10, y + 9, col + width + 10, y + ROW_H - 9], radius=8, fill=LATEST_BG)
+                x = col
+                if piece:
+                    img.alpha_composite(self.icons[piece if white else piece.lower()], (int(x - 2), int(y + (ROW_H - ICON) / 2)))
+                    x += ICON + 2
+                d.text((x, y + ROW_H / 2), text, font=self.f_move, fill=LATEST_TEXT if latest else TEXT, anchor="lm")
         return img
 
     def render(self, times: list[float], duration: float, out_mov: Path, fps: int = 30) -> Path:
