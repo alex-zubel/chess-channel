@@ -154,9 +154,15 @@ def puzzle_to_entry(row: dict) -> dict:
 
 
 def import_puzzles(dump: Path, themes: list[str], min_rating: int, max_rating: int, min_popularity: int = 80,
-                   min_plays: int = 500, max_plies: int = 8, limit: int = 100, out: Path = PUZZLES_OUT) -> int:
-    """Stream the dump once and keep popular, well-tested puzzles matching the filters."""
+                   min_plays: int = 500, max_plies: int = 8, limit: int = 100, out: Path = PUZZLES_OUT,
+                   per_theme: int | None = None) -> int:
+    """Stream the dump once and keep popular, well-tested puzzles matching the filters.
+    With per_theme, each listed theme gets that many puzzles (a puzzle counts toward the
+    first listed theme it has), so the selection is an even mix instead of first-come."""
     wanted = set(themes)
+    quota = {t: per_theme for t in themes} if per_theme else None
+    if quota:
+        limit = per_theme * len(themes)
     existing = {}
     if out.exists():
         existing = {p["id"]: p for p in (yaml.safe_load(out.read_text(encoding="utf-8")) or {}).get("puzzles", [])}
@@ -173,8 +179,16 @@ def import_puzzles(dump: Path, themes: list[str], min_rating: int, max_rating: i
                 continue
             if len(row["Moves"].split()) > max_plies:
                 continue
+            slot = None
+            if quota:
+                slot = next((t for t in themes if t in row_themes and quota[t] > 0), None)
+                if slot is None:
+                    continue
             entry = puzzle_to_entry(row)
             if entry["id"] not in existing:
+                if slot:
+                    entry["selected_for"] = slot
+                    quota[slot] -= 1
                 existing[entry["id"]] = entry
                 added += 1
     out.parent.mkdir(parents=True, exist_ok=True)

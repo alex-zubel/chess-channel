@@ -103,6 +103,7 @@ def main(argv=None):
     ip.add_argument("--min-plays", type=int, default=500)
     ip.add_argument("--max-plies", type=int, default=8)
     ip.add_argument("--limit", type=int, default=100)
+    ip.add_argument("--per-theme", type=int, help="take this many puzzles per listed theme (even mix)")
     sub.add_parser("lichess-stats", help="real-game stats for a trap").add_argument("line_id")
     run = sub.add_parser("run")
     _add_params(run)
@@ -142,7 +143,7 @@ def main(argv=None):
         from .lichess import import_puzzles
         lo, hi = (int(x) for x in a.rating.split("-"))
         n = import_puzzles(Path(a.dump), [t for t in a.themes.split(",") if t], lo, hi, a.min_popularity,
-                           a.min_plays, a.max_plies, a.limit)
+                           a.min_plays, a.max_plies, a.limit, per_theme=a.per_theme)
         print(f"Added {n} puzzles to data/puzzles_lichess.yaml. List them with: chess-shorts lines")
     elif a.cmd == "lichess-stats":
         import json as _json
