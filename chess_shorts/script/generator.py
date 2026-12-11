@@ -51,7 +51,7 @@ Hard rules:
 - Use a percentage or statistic only if it appears in the Lichess facts given, rounded honestly.
 - Explain WHY the key move fails using the engine facts and motifs, not general opening clichés.
 - Hit the word budget within 10 percent.
-- Return ONLY a JSON object, no prose around it."""
+- Submit the script with the submit_script tool."""
 
 
 def _user_prompt(line: Line, facts: dict, params: dict, notes: list[str]) -> str:
@@ -100,14 +100,47 @@ def generate_with_claude(line: Line, facts: dict, params: dict, cfg: dict, notes
     import anthropic
 
     client = anthropic.Anthropic(api_key=env("ANTHROPIC_API_KEY"))
-    msg = client.messages.create(
-        model=cfg.get("claude", {}).get("model", "claude-sonnet-5-5"),
-        max_tokens=cfg.get("claude", {}).get("max_tokens", 2000),
-        system=SYSTEM,
-        messages=[{"role": "user", "content": _user_prompt(line, facts, params, notes)}],
-    )
-    text = "".join(block.text for block in msg.content if getattr(block, "type", "") == "text")
-    return _extract_json(text)
+    # The script comes back as arguments to a submit_script tool, which the API checks
+    # against SCRIPT_SCHEMA. If the model answers in text instead, parse it; if that
+    # fails, ask once more with the parse error.
+    messages = [{"role": "user", "content": _user_prompt(line, facts, params, notes)}]
+    for _ in range(2):
+        msg = client.messages.create(
+            model=cfg.get("claude", {}).get("model", "claude-sonnet-5-5"),
+            max_tokens=cfg.get("claude", {}).get("max_tokens", 8000),
+            system=SYSTEM,
+            tools=[{"name": "submit_script", "description": "Submit the finished narration script.",
+                    "input_schema": SCRIPT_SCHEMA}],
+            messages=messages,
+        )
+        if msg.stop_reason == "max_tokens":
+            raise RuntimeError("Script was cut off at max_tokens; raise claude.max_tokens in config.yaml")
+        for block in msg.content:
+            if getattr(block, "type", "") == "tool_use":
+                return dict(block.input)
+        text = "".join(getattr(b, "text", "") for b in msg.content)
+        try:
+            return _extract_json(text)
+        except (ValueError, json.JSONDecodeError) as e:
+            messages += [{"role": "assistant", "content": text},
+                         {"role": "user", "content": f"That was not valid JSON ({e}). Submit it with the submit_script tool."}]
+    raise ValueError("Claude did not return a usable script")
+
+
+SCRIPT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string"},
+        "screen_title": {"type": "string"},
+        "beats": {"type": "array", "items": {"type": "object", "properties": {
+            "text": {"type": "string"}, "plies": {"type": "integer", "minimum": 0}},
+            "required": ["text", "plies"]}},
+        "description": {"type": "string"},
+        "tags": {"type": "array", "items": {"type": "string"}},
+        "pinned_comment": {"type": "string"},
+    },
+    "required": ["title", "screen_title", "beats", "description", "tags", "pinned_comment"],
+}
 
 
 PIECE_WORDS = {"N": "knight", "B": "bishop", "R": "rook", "Q": "queen", "K": "king"}

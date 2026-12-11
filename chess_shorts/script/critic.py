@@ -35,7 +35,7 @@ def critique(script: dict, line: Line, facts: dict, cfg: dict) -> list[str]:
     beats = "\n".join(f"{i + 1}. {b['text']}" for i, b in enumerate(script["beats"]))
     msg = client.messages.create(
         model=cfg.get("claude", {}).get("critic_model") or cfg.get("claude", {}).get("model", "claude-sonnet-5-5"),
-        max_tokens=1500,
+        max_tokens=6000,
         messages=[{"role": "user", "content": PROMPT.format(
             line=line.numbered(), key=line.moves[line.key_ply], facts=json.dumps(core),
             motifs=json.dumps([m for m in facts.get("motifs", []) if m["motifs"]]),
