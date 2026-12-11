@@ -79,6 +79,16 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     return out
 
 
+def _has_subtitles_filter() -> bool:
+    """Burned-in subtitles need an FFmpeg built with libass; skip them (with a note) if missing."""
+    out = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout
+    if " subtitles " in out:
+        return True
+    print("Note: this FFmpeg has no libass, so subtitles are skipped. "
+          "On macOS: brew reinstall ffmpeg (Homebrew builds include libass).")
+    return False
+
+
 def compose(avatar_mp4: Path, board_mp4: Path, caption: Path, subs: Path, audio_wav: str,
             out_mp4: Path, duration: float, music: str = "", music_volume: float = 0.08) -> Path:
     inputs = ["-f", "lavfi", "-i", f"color=c=0x{BG[0]:02x}{BG[1]:02x}{BG[2]:02x}:s={W}x{H}:r=30:d={duration:.3f}",
@@ -87,7 +97,8 @@ def compose(avatar_mp4: Path, board_mp4: Path, caption: Path, subs: Path, audio_
     vf = (
         "[1:v]scale=1080:720[av];[2:v]scale=1080:1080[bd];"
         f"[0:v][av]overlay=0:0:shortest=1[a];[a][3:v]overlay=0:{AVATAR_H}[b];"
-        f"[b][bd]overlay=0:{BOARD_Y}:eof_action=repeat[c];[c]subtitles='{subs_path}'[v]"
+        f"[b][bd]overlay=0:{BOARD_Y}:eof_action=repeat[c];"
+        + (f"[c]subtitles=filename='{subs_path}'[v]" if _has_subtitles_filter() else "[c]null[v]")
     )
     if music:
         inputs += ["-stream_loop", "-1", "-i", music]
