@@ -9,7 +9,7 @@ if ! command -v brew >/dev/null; then
   done
 fi
 command -v brew >/dev/null || { echo "Install Homebrew first, by pasting this into Terminal:"; echo '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'; exit 1; }
-brew install ffmpeg stockfish python@3.12 >/dev/null
+brew install ffmpeg stockfish cairo python@3.12 >/dev/null
 [ -d .venv ] || "$(brew --prefix)/bin/python3.12" -m venv .venv
 source .venv/bin/activate
 pip install -q --upgrade pip

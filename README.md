@@ -16,8 +16,8 @@ claim outcomes Stockfish does not support or name squares outside the line.
 
 ```bash
 # system tools
-brew install ffmpeg stockfish            # macOS
-sudo apt install ffmpeg stockfish        # Ubuntu/Debian (stockfish lands in /usr/games)
+brew install ffmpeg stockfish cairo      # macOS
+sudo apt install ffmpeg stockfish libcairo2   # Ubuntu/Debian (stockfish lands in /usr/games)
 
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
