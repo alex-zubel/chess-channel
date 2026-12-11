@@ -190,3 +190,11 @@ def test_daily_slots_skip_taken(tmp_path, monkeypatch):
     assert len(set(slots)) == 3 and all(s.endswith(":00:00Z") for s in slots)
     J.new_job("mortimer-trap", {"language": "en", "publish_at": slots[0]})
     assert S.next_slots(cfg, "en", 1, start)[0] == slots[1]
+
+
+def test_book_ids_unique():
+    import yaml
+    from chess_shorts.lines import BOOK
+    d = yaml.safe_load(BOOK.read_text())
+    ids = [t["id"] for t in d["traps"]] + [p["id"] for p in d.get("puzzles", [])]
+    assert len(ids) == len(set(ids))

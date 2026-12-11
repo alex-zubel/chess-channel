@@ -107,6 +107,8 @@ def main(argv=None):
     ip.add_argument("--limit", type=int, default=100)
     ip.add_argument("--per-theme", type=int, help="take this many puzzles per listed theme (even mix)")
     sub.add_parser("lichess-stats", help="real-game stats for a trap").add_argument("line_id")
+    rk = sub.add_parser("rank-traps", help="rank all traps by how often real players fall for them")
+    rk.add_argument("--level", default="beginner", choices=["beginner", "intermediate", "advanced"])
     pl = sub.add_parser("plan", help="draft the next N days of Shorts, one publish slot per day")
     pl.add_argument("--days", type=int, default=7)
     pl.add_argument("--language")
@@ -165,6 +167,19 @@ def main(argv=None):
         line = get_line(a.line_id)
         for level in ("beginner", "intermediate", "advanced"):
             print(level, _json.dumps(explorer_facts(line, level, Explorer()), indent=2))
+    elif a.cmd == "rank-traps":
+        import json as _json
+        from .lichess import Explorer, explorer_facts
+        from .schedule import TRAP_STATS
+        ex, rows = Explorer(), []
+        for line in (l for l in load_book().values() if l.kind == "trap"):
+            f = explorer_facts(line, a.level, ex)
+            rows.append({"id": line.id, "name": line.name, "games": f.get("games_at_key_position") or 0,
+                         "fall_pct": f.get("key_move_played_pct") or 0.0})
+            print(f"  {line.name:36} {rows[-1]['fall_pct']:5.1f}% of {rows[-1]['games']:>7,} games")
+        rows.sort(key=lambda r: (r["fall_pct"] * min(r["games"], 5000)), reverse=True)
+        TRAP_STATS.write_text(_json.dumps({"level": a.level, "traps": rows}, indent=2), encoding="utf-8")
+        print(f"\nSaved to {TRAP_STATS.name}; plan now uses the most common traps first.")
     elif a.cmd == "plan":
         import datetime as _dt
         from .schedule import local_label, next_lines, next_slots

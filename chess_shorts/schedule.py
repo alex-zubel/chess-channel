@@ -12,7 +12,10 @@ from collections import defaultdict
 from zoneinfo import ZoneInfo
 
 from . import jobs as J
+from .config import ROOT
 from .lines import Line, load_book
+
+TRAP_STATS = ROOT / "data" / "trap_stats.json"   # written by `chess-shorts rank-traps`
 
 DEFAULT_TIME = "17:00"
 DEFAULT_TZ = "America/Toronto"
@@ -37,6 +40,10 @@ def next_lines(n: int, language: str) -> list[Line]:
     used = used_line_ids(language)
     book = [l for l in load_book().values() if l.id not in used]
     traps = [l for l in book if l.kind == "trap"]
+    if TRAP_STATS.exists():                              # most commonly fallen-for traps first
+        import json
+        order = {r["id"]: i for i, r in enumerate(json.loads(TRAP_STATS.read_text(encoding="utf-8"))["traps"])}
+        traps.sort(key=lambda l: order.get(l.id, len(order)))
     by_theme: dict[str, list[Line]] = defaultdict(list)
     for p in (l for l in book if l.kind == "puzzle"):
         by_theme[_theme_key(p)].append(p)

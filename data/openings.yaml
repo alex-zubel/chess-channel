@@ -3,51 +3,731 @@
 # Every line is checked by `chess-shorts check-book` (legal moves + Stockfish).
 
 traps:
-  - id: mortimer-trap
-    name: Mortimer Trap
-    opening: Ruy Lopez, Berlin (4.d3 Ne7)
-    eco: C65
-    side: black
-    level: beginner
-    moves: [e4, e5, Nf3, Nc6, Bb5, Nf6, d3, Ne7, Nxe5, c6, Bc4, Qa5+, c3, Qxe5]
-    key_ply: 8          # 5.Nxe5? grabs the bait pawn
-    idea: >
-      Black offers the e5 pawn with the odd-looking 4...Ne7. After 5.Nxe5 c6 the
-      bishop must move, and 6...Qa5+ checks the king while attacking the knight on e5.
-      Black wins a knight for a pawn.
+- id: mortimer-trap
+  name: Mortimer Trap
+  opening: Ruy Lopez, Berlin (4.d3 Ne7)
+  eco: C65
+  side: black
+  level: beginner
+  moves:
+  - e4
+  - e5
+  - Nf3
+  - Nc6
+  - Bb5
+  - Nf6
+  - d3
+  - Ne7
+  - Nxe5
+  - c6
+  - Bc4
+  - Qa5+
+  - c3
+  - Qxe5
+  key_ply: 8
+  idea: 'Black offers the e5 pawn with the odd-looking 4...Ne7. After 5.Nxe5 c6 the bishop must move, and 6...Qa5+
+    checks the king while attacking the knight on e5. Black wins a knight for a pawn.
 
-  - id: blackburne-shilling
-    name: Blackburne Shilling Gambit
-    opening: Italian Game, 3...Nd4
-    eco: C50
-    side: black
-    level: beginner
-    moves: [e4, e5, Nf3, Nc6, Bc4, Nd4, Nxe5, Qg5, Nxf7, Qxg2, Rf1, Qxe4+, Be2, Nf3#]
-    key_ply: 6          # 4.Nxe5? takes the free pawn
-    idea: >
-      3...Nd4 looks like a blunder that drops e5. If White grabs it with 4.Nxe5,
-      4...Qg5 hits the knight and g2 at once, and greedy play ends in a smothered mate on f3.
+    '
+- id: blackburne-shilling
+  name: Blackburne Shilling Gambit
+  opening: Italian Game, 3...Nd4
+  eco: C50
+  side: black
+  level: beginner
+  moves:
+  - e4
+  - e5
+  - Nf3
+  - Nc6
+  - Bc4
+  - Nd4
+  - Nxe5
+  - Qg5
+  - Nxf7
+  - Qxg2
+  - Rf1
+  - Qxe4+
+  - Be2
+  - Nf3#
+  key_ply: 6
+  idea: '3...Nd4 looks like a blunder that drops e5. If White grabs it with 4.Nxe5, 4...Qg5 hits the knight and
+    g2 at once, and greedy play ends in a smothered mate on f3.
 
-  - id: englund-gambit-trap
-    name: Englund Gambit Trap
-    opening: Englund Gambit
-    eco: A40
-    side: black
-    level: beginner
-    moves: [d4, e5, dxe5, Nc6, Nf3, Qe7, Bf4, Qb4+, Bd2, Qxb2, Bc3, Bb4, Qd2, Bxc3, Qxc3, Qc1#]
-    key_ply: 10         # 6.Bc3? looks like it traps the queen
-    idea: >
-      After 5...Qxb2 White plays 6.Bc3, seemingly trapping the queen. 6...Bb4! pins
-      the bishop, and after 7.Qd2 Bxc3 8.Qxc3 the queen lands on c1 with mate.
+    '
+- id: englund-gambit-trap
+  name: Englund Gambit Trap
+  opening: Englund Gambit
+  eco: A40
+  side: black
+  level: beginner
+  moves:
+  - d4
+  - e5
+  - dxe5
+  - Nc6
+  - Nf3
+  - Qe7
+  - Bf4
+  - Qb4+
+  - Bd2
+  - Qxb2
+  - Bc3
+  - Bb4
+  - Qd2
+  - Bxc3
+  - Qxc3
+  - Qc1#
+  key_ply: 10
+  idea: 'After 5...Qxb2 White plays 6.Bc3, seemingly trapping the queen. 6...Bb4! pins the bishop, and after 7.Qd2
+    Bxc3 8.Qxc3 the queen lands on c1 with mate.
 
+    '
+- id: legal-trap
+  name: Légal Trap
+  opening: Philidor / Italian, 4...Bg4
+  eco: C41
+  side: white
+  level: beginner
+  moves:
+  - e4
+  - e5
+  - Nf3
+  - Nc6
+  - Bc4
+  - d6
+  - Nc3
+  - Bg4
+  - h3
+  - Bh5
+  - Nxe5
+  - Bxd1
+  - Bxf7+
+  - Ke7
+  - Nd5#
+  key_ply: 11
+  idea: 'White gives up the queen with Nxe5. If Black grabs it with Bxd1, the bishop and both knights deliver mate:
+    Bxf7+ Ke7, Nd5#.'
+- id: fishing-pole
+  name: Fishing Pole Trap
+  opening: Ruy Lopez, Berlin 4...Ng4
+  eco: C65
+  side: black
+  level: intermediate
+  moves:
+  - e4
+  - e5
+  - Nf3
+  - Nc6
+  - Bb5
+  - Nf6
+  - O-O
+  - Ng4
+  - h3
+  - h5
+  - hxg4
+  - hxg4
+  - Ne1
+  - Qh4
+  - f3
+  - g3
+  key_ply: 10
+  idea: Black leaves the knight on g4 as bait. After hxg4 hxg4 the h-file opens and the queen joins with Qh4; with
+    the pawn on g3 White cannot stop mate on h2 or h1.
+- id: lasker-trap
+  name: Lasker Trap
+  opening: Albin Countergambit
+  eco: D08
+  side: black
+  level: intermediate
+  moves:
+  - d4
+  - d5
+  - c4
+  - e5
+  - dxe5
+  - d4
+  - e3
+  - Bb4+
+  - Bd2
+  - dxe3
+  - Bxb4
+  - exf2+
+  - Ke2
+  - fxg1=N+
+  key_ply: 10
+  idea: After e3 the d4 pawn breaks through. If White takes the bishop with Bxb4, exf2+ and fxg1=N+ underpromote
+    to a knight with check, and Black comes out a piece up.
+- id: noahs-ark
+  name: Noah's Ark Trap
+  opening: Ruy Lopez, Steinitz Deferred
+  eco: C77
+  side: black
+  level: intermediate
+  moves:
+  - e4
+  - e5
+  - Nf3
+  - Nc6
+  - Bb5
+  - a6
+  - Ba4
+  - d6
+  - d4
+  - b5
+  - Bb3
+  - Nxd4
+  - Nxd4
+  - exd4
+  - Qxd4
+  - c5
+  - Qd5
+  - Be6
+  - Qc6+
+  - Bd7
+  - Qd5
+  - c4
+  key_ply: 14
+  idea: Taking back on d4 with the queen lets Black play c5 and c4, and the bishop on b3 is trapped behind the a6,
+    b5 and c4 pawns.
+- id: siberian-trap
+  name: Siberian Trap
+  opening: Sicilian, Smith-Morra Gambit
+  eco: B21
+  side: black
+  level: intermediate
+  moves:
+  - e4
+  - c5
+  - d4
+  - cxd4
+  - c3
+  - dxc3
+  - Nxc3
+  - Nc6
+  - Nf3
+  - e6
+  - Bc4
+  - Qc7
+  - O-O
+  - Nf6
+  - Qe2
+  - Ng4
+  - h3
+  - Nd4
+  - Nxd4
+  - Qh2#
+  key_ply: 16
+  idea: 'With the queen on c7 and knight on g4 eyeing h2, the natural h3 fails to Nd4: the queen on e2 is hit, and
+    if the knight takes, Qh2 is mate.'
+- id: kieninger-trap
+  name: Kieninger Trap
+  opening: Budapest Gambit
+  eco: A52
+  side: black
+  level: intermediate
+  moves:
+  - d4
+  - Nf6
+  - c4
+  - e5
+  - dxe5
+  - Ng4
+  - Nf3
+  - Nc6
+  - Bf4
+  - Bb4+
+  - Nbd2
+  - Qe7
+  - a3
+  - Ngxe5
+  - axb4
+  - Nd3#
+  key_ply: 14
+  idea: 'Black offers the bishop on b4. If White takes it, Nd3 is a smothered mate: the king is boxed in by its
+    own pieces and the queen on e7 covers the escape.'
+- id: elephant-trap
+  name: Elephant Trap
+  opening: Queen's Gambit Declined
+  eco: D51
+  side: black
+  level: beginner
+  moves:
+  - d4
+  - d5
+  - c4
+  - e6
+  - Nc3
+  - Nf6
+  - Bg5
+  - Nbd7
+  - cxd5
+  - exd5
+  - Nxd5
+  - Nxd5
+  - Bxd8
+  - Bb4+
+  - Qd2
+  - Bxd2+
+  - Kxd2
+  - Kxd8
+  key_ply: 10
+  idea: The pinned-looking knight on f6 is not really pinned. After Nxd5 Nxd5 Bxd8, Bb4+ wins the queen back and
+    Black ends a knight up.
+- id: scholars-mate
+  name: Scholar's Mate
+  opening: King's Pawn, Wayward Queen
+  eco: C20
+  side: white
+  level: beginner
+  moves:
+  - e4
+  - e5
+  - Bc4
+  - Nc6
+  - Qh5
+  - Nf6
+  - Qxf7#
+  key_ply: 5
+  idea: Queen and bishop both aim at f7, which only the king defends. Attacking the queen with Nf6 ignores the threat,
+    and Qxf7 is mate.
+- id: fools-mate
+  name: Fool's Mate
+  opening: Barnes Opening
+  eco: A00
+  side: black
+  level: beginner
+  moves:
+  - f3
+  - e5
+  - g4
+  - Qh4#
+  key_ply: 2
+  idea: Two weak pawn moves open the diagonal to the white king. Qh4 is checkmate on move two, the fastest mate
+    possible.
+- id: damiano-trap
+  name: Damiano Defense Trap
+  opening: Damiano Defense
+  eco: C40
+  side: white
+  level: beginner
+  moves:
+  - e4
+  - e5
+  - Nf3
+  - f6
+  - Nxe5
+  - fxe5
+  - Qh5+
+  - g6
+  - Qxe5+
+  - Qe7
+  - Qxh8
+  key_ply: 5
+  idea: f6 weakens the king. If Black takes the knight, Qh5+ and Qxe5+ fork the king and the rook on h8.
+- id: petrov-copycat
+  name: Petrov Copycat Trap
+  opening: Petrov Defense
+  eco: C42
+  side: white
+  level: beginner
+  moves:
+  - e4
+  - e5
+  - Nf3
+  - Nf6
+  - Nxe5
+  - Nxe4
+  - Qe2
+  - Nf6
+  - Nc6+
+  key_ply: 5
+  idea: Copying White with Nxe4 runs into Qe2. If the knight retreats, Nc6 is a discovered check from the queen
+    and wins Black's queen.
+- id: stafford-gambit
+  name: Stafford Gambit Trap
+  opening: Petrov Defense, Stafford Gambit
+  eco: C42
+  side: black
+  level: beginner
+  moves:
+  - e4
+  - e5
+  - Nf3
+  - Nf6
+  - Nxe5
+  - Nc6
+  - Nxc6
+  - dxc6
+  - d3
+  - Bc5
+  - Bg5
+  - Nxe4
+  - Bxd8
+  - Bxf2+
+  - Ke2
+  - Bg4#
+  key_ply: 10
+  idea: 'Pinning the knight with Bg5 looks strong, but Nxe4 gives up the queen for mate: Bxd8 Bxf2+ Ke2 Bg4#.'
+- id: stafford-h3
+  name: Stafford Gambit h3 Trap
+  opening: Petrov Defense, Stafford Gambit
+  eco: C42
+  side: black
+  level: intermediate
+  moves:
+  - e4
+  - e5
+  - Nf3
+  - Nf6
+  - Nxe5
+  - Nc6
+  - Nxc6
+  - dxc6
+  - d3
+  - Bc5
+  - Be2
+  - h5
+  - O-O
+  - Ng4
+  - h3
+  - Qd6
+  - hxg4
+  - hxg4
+  key_ply: 14
+  idea: Kicking the knight with h3 opens the h-file. After hxg4 hxg4 the black queen and rook threaten mate on h2
+    that White cannot stop.
+- id: caro-kann-smothered
+  name: Caro-Kann Smothered Mate
+  opening: Caro-Kann Defense
+  eco: B15
+  side: white
+  level: beginner
+  moves:
+  - e4
+  - c6
+  - d4
+  - d5
+  - Nc3
+  - dxe4
+  - Nxe4
+  - Nd7
+  - Qe2
+  - Ngf6
+  - Nd6#
+  key_ply: 9
+  idea: With the queen on e2 pinning the e-pawn, Ngf6 takes the king's last square. Nd6 is a smothered mate.
+- id: qga-b5
+  name: Queen's Gambit Accepted b5 Trap
+  opening: Queen's Gambit Accepted
+  eco: D20
+  side: white
+  level: beginner
+  moves:
+  - d4
+  - d5
+  - c4
+  - dxc4
+  - e3
+  - b5
+  - a4
+  - c6
+  - axb5
+  - cxb5
+  - Qf3
+  key_ply: 5
+  idea: 'Holding the extra pawn with b5 fails: a4 breaks the chain, and after axb5 cxb5 Qf3 attacks the rook on
+    a8 along the long diagonal.'
+- id: dutch-korchnoi
+  name: Korchnoi's Dutch Trap
+  opening: Dutch Defense, Hopton Attack
+  eco: A80
+  side: white
+  level: intermediate
+  moves:
+  - d4
+  - f5
+  - Bg5
+  - h6
+  - Bh4
+  - g5
+  - Bg3
+  - f4
+  - e3
+  - h5
+  - Bd3
+  - Rh6
+  - Qxh5+
+  - Rxh5
+  - Bg6#
+  key_ply: 11
+  idea: Black's kingside pawns race forward and leave the light squares weak. Qxh5+ deflects the rook, and Bg6 is
+    mate.
+- id: french-advance-trap
+  name: French Advance Queen Trap
+  opening: French Defense, Advance
+  eco: C02
+  side: white
+  level: intermediate
+  moves:
+  - e4
+  - e6
+  - d4
+  - d5
+  - e5
+  - c5
+  - c3
+  - Nc6
+  - Nf3
+  - Qb6
+  - Bd3
+  - cxd4
+  - cxd4
+  - Nxd4
+  - Nxd4
+  - Qxd4
+  - Bb5+
+  key_ply: 13
+  idea: 'Grabbing the d4 pawn twice looks free, but Bb5 is a discovered attack: the bishop checks the king while
+    the queen on d1 hits the queen on d4.'
+- id: kgd-classical-trap
+  name: King's Gambit Declined Trap
+  opening: King's Gambit Declined, Classical
+  eco: C30
+  side: black
+  level: beginner
+  moves:
+  - e4
+  - e5
+  - f4
+  - Bc5
+  - fxe5
+  - Qh4+
+  - g3
+  - Qxe4+
+  - Qe2
+  - Qxh1
+  key_ply: 4
+  idea: Taking on e5 opens the e1-h4 diagonal. Qh4+ g3 Qxe4+ forks the king and the rook on h1.
+- id: froms-gambit-trap
+  name: From's Gambit Trap
+  opening: Bird Opening, From's Gambit
+  eco: A02
+  side: black
+  level: beginner
+  moves:
+  - f4
+  - e5
+  - fxe5
+  - d6
+  - exd6
+  - Bxd6
+  - Nc3
+  - Qh4+
+  - g3
+  - Qxg3+
+  - hxg3
+  - Bxg3#
+  key_ply: 6
+  idea: The natural Nc3 ignores the weak king. Qh4+ g3 Qxg3+ hxg3 Bxg3 is mate.
+- id: philidor-hanham-trap
+  name: Philidor Bishop Sac Trap
+  opening: Philidor Defense
+  eco: C41
+  side: white
+  level: intermediate
+  moves:
+  - e4
+  - e5
+  - Nf3
+  - d6
+  - d4
+  - Nd7
+  - Bc4
+  - Be7
+  - dxe5
+  - Nxe5
+  - Nxe5
+  - dxe5
+  - Qh5
+  - g6
+  - Qxe5
+  key_ply: 9
+  idea: Recapturing with the knight lets White trade on e5 and hit the pawn with Qh5. After g6 Qxe5 forks the king's
+    side and the rook on h8.
+- id: cambridge-springs-trap
+  name: Cambridge Springs Trap
+  opening: QGD, Cambridge Springs
+  eco: D52
+  side: black
+  level: intermediate
+  moves:
+  - d4
+  - d5
+  - c4
+  - e6
+  - Nc3
+  - Nf6
+  - Bg5
+  - Nbd7
+  - e3
+  - c6
+  - Nf3
+  - Qa5
+  - Bd3
+  - Ne4
+  - O-O
+  - Nxg5
+  - Nxg5
+  - dxc4
+  key_ply: 12
+  idea: Developing with Bd3 ignores the pin on c3. Ne4 and Nxg5 trade off the bishop, and dxc4 wins a piece.
+- id: magnus-smith-trap
+  name: Magnus Smith Trap
+  opening: Sicilian Defense, Sozin
+  eco: B57
+  side: white
+  level: intermediate
+  moves:
+  - e4
+  - c5
+  - Nf3
+  - Nc6
+  - d4
+  - cxd4
+  - Nxd4
+  - Nf6
+  - Nc3
+  - d6
+  - Bc4
+  - g6
+  - Nxc6
+  - bxc6
+  - e5
+  - dxe5
+  - Bxf7+
+  - Kxf7
+  - Qxd8
+  key_ply: 15
+  idea: After e5 the natural dxe5 opens the d-file. Bxf7+ drags the king away and Qxd8 wins Black's queen.
+- id: wayward-queen-nd4
+  name: Wayward Queen Nd4 Trap
+  opening: King's Pawn, Wayward Queen
+  eco: C20
+  side: white
+  level: beginner
+  moves:
+  - e4
+  - e5
+  - Qh5
+  - Nc6
+  - Bc4
+  - Nd4
+  - Qxf7#
+  key_ply: 5
+  idea: Nd4 attacks c2 and looks active, but it ignores the double attack on f7. Qxf7 is mate.
+- id: wayward-queen-qf3
+  name: Wayward Queen Qf3 Trap
+  opening: King's Pawn, Wayward Queen
+  eco: C20
+  side: white
+  level: beginner
+  moves:
+  - e4
+  - e5
+  - Qh5
+  - Nc6
+  - Bc4
+  - g6
+  - Qf3
+  - Nd4
+  - Qxf7#
+  key_ply: 7
+  idea: g6 chases the queen, but from f3 it still aims at f7. Nd4 hits c2 and ignores the threat, and Qxf7 is mate.
+- id: stafford-nc3
+  name: Stafford Gambit Nc3 Trap
+  opening: Petrov Defense, Stafford Gambit
+  eco: C42
+  side: black
+  level: intermediate
+  moves:
+  - e4
+  - e5
+  - Nf3
+  - Nf6
+  - Nxe5
+  - Nc6
+  - Nxc6
+  - dxc6
+  - Nc3
+  - Bc5
+  - Bc4
+  - Ng4
+  - O-O
+  - Qh4
+  - h3
+  - Nxf2
+  key_ply: 10
+  idea: Developing with Bc4 leaves f2 to fend for itself. Ng4 and Qh4 pile up on f2, and after h3 Nxf2 Black's attack
+    wins material.
+- id: vienna-copycat
+  name: Vienna Copycat Trap
+  opening: Vienna Game
+  eco: C25
+  side: white
+  level: beginner
+  moves:
+  - e4
+  - e5
+  - Nc3
+  - Nc6
+  - Bc4
+  - Bc5
+  - Qg4
+  - Qf6
+  - Nd5
+  - Qxf2+
+  - Kd1
+  - Kf8
+  - Nh3
+  - Qd4
+  - d3
+  key_ply: 7
+  idea: Copying White with Qf6 runs into Nd5, hitting the queen and c7. Black grabs f2 with check, but after Kd1
+    and Nh3 the queen is nearly trapped and White's threats win.
+- id: legal-philidor
+  name: Légal Mate (Philidor)
+  opening: Philidor Defense
+  eco: C41
+  side: white
+  level: beginner
+  moves:
+  - e4
+  - e5
+  - Nf3
+  - d6
+  - Bc4
+  - Bg4
+  - Nc3
+  - g6
+  - Nxe5
+  - Bxd1
+  - Bxf7+
+  - Ke7
+  - Nd5#
+  key_ply: 9
+  idea: The pin on the f3 knight is an illusion. Nxe5 gives up the queen, and if Black takes it, Bxf7+ Ke7 Nd5 is
+    mate.
 puzzles:
-  - id: back-rank-basic
-    name: Back-rank mate in one
-    fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1"
-    side: white
-    level: beginner
-    moves: [Rd8#]
-    key_ply: 0
-    idea: >
-      Black's king is boxed in by its own pawns on f7, g7 and h7. The rook slides to
-      the back rank and it is mate.
+- id: back-rank-basic
+  name: Back-rank mate in one
+  fen: 6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1
+  side: white
+  level: beginner
+  moves:
+  - Rd8#
+  key_ply: 0
+  idea: 'Black''s king is boxed in by its own pawns on f7, g7 and h7. The rook slides to the back rank and it is
+    mate.
+
+    '
