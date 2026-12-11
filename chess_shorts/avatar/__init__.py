@@ -1,7 +1,7 @@
 """Avatar providers. Each turns the narration WAV into a lip-synced MP4 for the top panel."""
 from __future__ import annotations
 
-AVATAR_SIZE = (1080, 720)
+AVATAR_SIZE = (810, 1080)   # 3:4 portrait, the shape of a HeyGen photo avatar
 
 
 def get_avatar(cfg: dict):

@@ -11,7 +11,8 @@ from .script.validator import soft_warnings
 from .tactics import all_motifs, line_motifs
 from .avatar import get_avatar
 from .board import BoardRenderer, move_schedule
-from .compose import caption_png, compose, subtitles_ass
+from .compose import compose, subtitles_ass, title_png
+from .movelog import MoveLog
 from .engine import analyse_line
 from .lines import get_line
 from .script import generate_script, validate_script
@@ -103,11 +104,13 @@ def render(cfg: dict, job: J.Job, log=print) -> Path:
         nar = get_voice(cfg).narrate([b["text"] for b in beats], work / "voice", job.params["language"])
         nar.save(narration_file)
 
-    log(f"[{job.id}] board animation ...")
+    log(f"[{job.id}] board animation and move log ...")
     times = move_schedule(line, beats, nar.beat_starts, nar.beat_ends, nar.words)
-    theme = cfg.get("render", {}).get("board_theme", "classic")
-    board_mp4 = BoardRenderer(line, theme).render(times, nar.duration + 0.6, work / "board.mp4",
-                                                  cfg.get("render", {}).get("fps", 30))
+    rc = cfg.get("render", {})
+    fps = rc.get("fps", 30)
+    length = nar.duration + 0.6
+    board_mp4 = BoardRenderer(line, rc.get("board_theme", "classic")).render(times, length, work / "board.mp4", fps)
+    movelog_mov = MoveLog(line).render(times, length, work / "movelog.mov", fps)
 
     log(f"[{job.id}] avatar ...")
     avatar_mp4 = work / "avatar.mp4"
@@ -115,11 +118,10 @@ def render(cfg: dict, job: J.Job, log=print) -> Path:
         get_avatar(cfg).make_clip(nar.audio, avatar_mp4)
 
     log(f"[{job.id}] composing ...")
-    cap = caption_png(script["screen_title"], work / "caption.png")
+    title = title_png(script["screen_title"], work / "title.png")
     subs = subtitles_ass(nar.words, work / "subs.ass")
     out = job.path("short.mp4")
-    rc = cfg.get("render", {})
-    compose(avatar_mp4, board_mp4, cap, subs, nar.audio, out, nar.duration + 0.6,
+    compose(avatar_mp4, board_mp4, movelog_mov, title, subs, nar.audio, out, length,
             rc.get("music", ""), rc.get("music_volume", 0.08))
     job.set_status("rendered")
     log(f"[{job.id}] done: {out}")

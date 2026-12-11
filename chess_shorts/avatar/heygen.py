@@ -14,7 +14,6 @@ from pathlib import Path
 import requests
 
 from ..config import env
-from . import AVATAR_SIZE
 
 API = "https://api.heygen.com"
 
@@ -48,7 +47,7 @@ class HeyGenAvatar:
             "avatar_id": self.look,
             "audio_asset_id": asset["asset_id"],
             "background": {"type": "color", "value": self.cfg.get("background_color", "#f4efe6")},
-            "aspect_ratio": "16:9",
+            "aspect_ratio": "auto",   # keep the avatar's own shape (3:4 for photo avatars), no padding
             "resolution": self.cfg.get("resolution", "1080p"),
             "title": out_mp4.parent.parent.name,  # the job id
         }
@@ -64,17 +63,8 @@ class HeyGenAvatar:
             data = self._check(requests.get(f"{API}/v3/videos/{video_id}", headers=self._headers(), timeout=30),
                                "status check")
             if data["status"] == "completed":
-                raw = out_mp4.with_suffix(".heygen.mp4")
-                raw.write_bytes(requests.get(data["video_url"], timeout=300).content)
-                return _fit(raw, out_mp4)
+                out_mp4.write_bytes(requests.get(data["video_url"], timeout=300).content)
+                return out_mp4
             if data["status"] == "failed":
                 raise RuntimeError(f"HeyGen render failed: {data.get('failure_code')} {data.get('failure_message')}")
         raise TimeoutError(f"HeyGen video {video_id} not ready after {self.cfg.get('timeout_seconds', 900)}s")
-
-
-def _fit(src: Path, dst: Path) -> Path:
-    w, h = AVATAR_SIZE
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf",
-                    f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}", "-an",
-                    "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", str(dst)], check=True)
-    return dst

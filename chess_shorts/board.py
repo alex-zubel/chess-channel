@@ -16,10 +16,15 @@ import chess
 import chess.svg
 from PIL import Image, ImageDraw, ImageFont
 
+from .config import ROOT
 from .lines import Line
 
-SIZE = 1080
-SQ = SIZE // 8
+SIZE = 1080                      # the board panel is SIZE x SIZE
+SQ = 126                         # square size; the board is 8 * SQ = 1008
+OX, OY = 48, 12                  # board offset inside the panel: ranks on the left, files below
+FRAME = (38, 36, 33)             # panel colour around the board
+COORD = (196, 190, 180)
+FONTS = ROOT / "assets" / "fonts"
 SLIDE_S = 0.38           # piece slide duration
 THEMES = {
     "classic": ((240, 217, 181), (181, 136, 99)),
@@ -31,16 +36,9 @@ KEY_ARROW = (226, 62, 62, 200)
 MATE_GLOW = (226, 62, 62, 150)
 
 
-def _font(size: int):
-    for name in ("Inter-SemiBold.otf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf"):
-        try:
-            return ImageFont.truetype(name, size)
-        except OSError:
-            continue
-    for path in Path("/usr/share/fonts").rglob("*.tt*"):
-        if "Bold" in path.name:
-            return ImageFont.truetype(str(path), size)
-    return ImageFont.load_default()
+def _font(size: int, bold: bool = True):
+    """Bundled DejaVu Sans, so text (and chess figurines) look the same on every machine."""
+    return ImageFont.truetype(str(FONTS / ("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf")), size)
 
 
 class PieceSet:
@@ -94,29 +92,27 @@ class BoardRenderer:
         self.boards = line.boards()
         self.moves = line.uci_moves()
         self.base = self._base()
-        self.coord_font = _font(26)
-        self.badge_font = _font(44)
 
     def xy(self, sq: int) -> tuple[int, int]:
         f, r = chess.square_file(sq), chess.square_rank(sq)
         if self.flip:
             f, r = 7 - f, 7 - r
-        return f * SQ, (7 - r) * SQ
+        return OX + f * SQ, OY + (7 - r) * SQ
 
     def _base(self) -> Image.Image:
-        img = Image.new("RGBA", (SIZE, SIZE))
+        img = Image.new("RGBA", (SIZE, SIZE), FRAME + (255,))
         d = ImageDraw.Draw(img)
-        font = _font(26)
         for sq in chess.SQUARES:
             x, y = self.xy(sq)
             light = (chess.square_file(sq) + chess.square_rank(sq)) % 2 == 1
-            d.rectangle([x, y, x + SQ, y + SQ], fill=self.light if light else self.dark)
+            d.rectangle([x, y, x + SQ - 1, y + SQ - 1], fill=self.light if light else self.dark)
+        font = _font(34)
+        files = "hgfedcba" if self.flip else "abcdefgh"
+        ranks = "12345678" if self.flip else "87654321"
         for i in range(8):
-            files = "abcdefgh"[::-1] if self.flip else "abcdefgh"
-            ranks = "12345678" if self.flip else "87654321"
-            d.text((i * SQ + SQ - 24, SIZE - 32), files[i], font=font,
-                   fill=self.dark if i % 2 == 0 else self.light)
-            d.text((6, i * SQ + 4), ranks[i], font=font, fill=self.dark if i % 2 == 0 else self.light)
+            d.text((OX + i * SQ + SQ / 2, OY + 8 * SQ + (SIZE - OY - 8 * SQ) / 2), files[i], font=font,
+                   fill=COORD, anchor="mm")
+            d.text((OX / 2, OY + i * SQ + SQ / 2), ranks[i], font=font, fill=COORD, anchor="mm")
         return img
 
     def frame(self, t: float, times: list[float]) -> Image.Image:
@@ -164,8 +160,6 @@ class BoardRenderer:
         if k < len(times) and times[k] <= t < (times[k + 1] if k + 1 < len(times) else t + 1):
             img = self._arrow(img, self.moves[k])
 
-        if last >= 0:
-            img = self._badge(img, self.line.moves[last])
         return img
 
     def _arrow(self, img: Image.Image, move: chess.Move) -> Image.Image:
@@ -180,14 +174,6 @@ class BoardRenderer:
         left = (bx + 30 * math.cos(ang + math.pi / 2), by + 30 * math.sin(ang + math.pi / 2))
         right = (bx + 30 * math.cos(ang - math.pi / 2), by + 30 * math.sin(ang - math.pi / 2))
         d.polygon([(x1, y1), left, right], fill=KEY_ARROW)
-        return Image.alpha_composite(img, over)
-
-    def _badge(self, img: Image.Image, san: str) -> Image.Image:
-        over = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-        d = ImageDraw.Draw(over)
-        w = int(d.textlength(san, font=self.badge_font)) + 40
-        d.rounded_rectangle([SIZE - w - 12, 12, SIZE - 12, 76], radius=16, fill=(20, 20, 20, 120))
-        d.text((SIZE - w + 8, 18), san, font=self.badge_font, fill=(255, 255, 255, 230))
         return Image.alpha_composite(img, over)
 
     def render(self, times: list[float], duration: float, out_mp4: Path, fps: int = 30) -> Path:

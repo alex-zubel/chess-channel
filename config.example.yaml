@@ -26,7 +26,7 @@ heygen:
   timeout_seconds: 900
 
 static_avatar:
-  image: assets/host.png   # generated on first run if missing
+  image: assets/host_portrait.png   # generated on first run if missing
 
 defaults:                  # every value can be overridden per job on the CLI
   language: en
