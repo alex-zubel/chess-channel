@@ -50,3 +50,5 @@ youtube:
       category_id: "20"    # Gaming; "27" Education also fits
       privacy: private     # stays private until the API audit passes
       synthetic_media: true
+      publish_time: "17:00"          # one Short a day at this local time
+      timezone: America/Toronto

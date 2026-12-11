@@ -35,6 +35,9 @@ def _job_html(job: J.Job) -> str:
     if line.source_url:
         stats += f"<p><a href='{html.escape(line.source_url)}'>Lichess puzzle</a>, rating {line.rating}</p>"
     motifs = ", ".join(facts.get("motifs_all", [])) or "none"
+    from .schedule import local_label
+    when = local_label(CFG, job.params.get("language", "en"), job.params.get("publish_at"))
+    stats += f"<p><b>Publishes:</b> {html.escape(when)}</p>" if when else ""
     board = line.boards()[-1]
     svg = chess.svg.board(board, size=300, orientation=chess.BLACK if line.side == "black" else chess.WHITE,
                           lastmove=line.uci_moves()[-1] if line.moves else None)
@@ -57,7 +60,11 @@ def _job_html(job: J.Job) -> str:
 <button class=no name=action value=reject>Reject and redraft</button></form></div></div>"""
 
 
+CFG: dict = {}
+
+
 def serve(cfg: dict, port: int = 8765) -> None:
+    CFG.update(cfg)
     class Handler(BaseHTTPRequestHandler):
         def _page(self, msg=""):
             drafted = J.list_jobs("drafted")

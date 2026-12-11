@@ -135,8 +135,14 @@ def publish(cfg: dict, job: J.Job, publish_at: str | None = None, log=print) -> 
 
     if job.status != "rendered":
         raise RuntimeError("Render the job first.")
+    # default to the slot `plan` gave this job; a slot already in the past means "now"
+    publish_at = publish_at or job.params.get("publish_at")
+    if publish_at:
+        import datetime as dt
+        if dt.datetime.fromisoformat(publish_at.replace("Z", "+00:00")) <= dt.datetime.now(dt.timezone.utc):
+            publish_at = None
     vid = upload(cfg, job.params["language"], job.path("short.mp4"), job.read_json("script.json"), publish_at)
     job.youtube_id = vid
-    job.set_status("published", f"https://youtube.com/shorts/{vid}")
+    job.set_status("published", f"https://youtube.com/shorts/{vid}" + (f" scheduled {publish_at}" if publish_at else ""))
     log(f"[{job.id}] uploaded: https://youtube.com/shorts/{vid}")
     return vid

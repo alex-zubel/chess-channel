@@ -9,6 +9,8 @@
   chess-shorts render JOB                    voice + board + avatar + compose
   chess-shorts upload JOB [--at ISO_TIME]    upload to the language's channel
   chess-shorts auth en                       store the OAuth token for a channel
+  chess-shorts plan --days 7                  draft a week: next unused lines, one per day
+  chess-shorts render-approved               render every approved script
   chess-shorts run mortimer-trap --auto-approve   draft + render in one go (testing)
 """
 from __future__ import annotations
@@ -105,6 +107,11 @@ def main(argv=None):
     ip.add_argument("--limit", type=int, default=100)
     ip.add_argument("--per-theme", type=int, help="take this many puzzles per listed theme (even mix)")
     sub.add_parser("lichess-stats", help="real-game stats for a trap").add_argument("line_id")
+    pl = sub.add_parser("plan", help="draft the next N days of Shorts, one publish slot per day")
+    pl.add_argument("--days", type=int, default=7)
+    pl.add_argument("--language")
+    pl.add_argument("--start", help="first day YYYY-MM-DD (default: tomorrow)")
+    sub.add_parser("render-approved", help="render every approved script")
     run = sub.add_parser("run")
     _add_params(run)
     run.add_argument("--auto-approve", action="store_true", help="skip human review (testing only)")
@@ -124,8 +131,14 @@ def main(argv=None):
         _print_script(job)
         print(f"\nReview with: chess-shorts review {job.id}")
     elif a.cmd == "queue":
+        from .schedule import local_label, stock
         for j in J.list_jobs():
-            print(f"{j.status:10} {j.id}" + (f"  https://youtube.com/shorts/{j.youtube_id}" if j.youtube_id else ""))
+            when = local_label(cfg, j.params.get("language", "en"), j.params.get("publish_at"))
+            print(f"{j.status:10} {when:17} {j.id}" + (f"  https://youtube.com/shorts/{j.youtube_id}" if j.youtube_id else ""))
+        lang = cfg.get("defaults", {}).get("language", "en")
+        s = stock(lang)
+        print(f"\nUnused lines for '{lang}': {s['traps']} traps, {s['puzzles']} puzzles "
+              f"(about {s['traps'] + s['puzzles']} days of daily Shorts)")
     elif a.cmd == "review":
         cmd_review(cfg, a.job_id)
     elif a.cmd == "review-web":
@@ -152,6 +165,27 @@ def main(argv=None):
         line = get_line(a.line_id)
         for level in ("beginner", "intermediate", "advanced"):
             print(level, _json.dumps(explorer_facts(line, level, Explorer()), indent=2))
+    elif a.cmd == "plan":
+        import datetime as _dt
+        from .schedule import local_label, next_lines, next_slots
+        lang = a.language or cfg.get("defaults", {}).get("language", "en")
+        start = _dt.date.fromisoformat(a.start) if a.start else None
+        lines = next_lines(a.days, lang)
+        if len(lines) < a.days:
+            print(f"Only {len(lines)} unused lines left: add traps or import more puzzles.")
+        slots = next_slots(cfg, lang, len(lines), start)
+        for line, slot in zip(lines, slots):
+            dur = 40 if line.kind == "trap" else 30
+            params = pipeline.default_params(cfg, language=lang, duration_s=dur, level=line.level)
+            params["publish_at"] = slot
+            job = pipeline.draft(cfg, line.id, params, log=lambda *x: None)
+            errs = job.read_json("validation.json")["errors"]
+            print(f"{local_label(cfg, lang, slot):17} {line.kind:6} {line.name:32} "
+                  f"{'needs edit: ' + errs[0] if errs else 'ready for review'}")
+        print("\nReview the batch with: chess-shorts review-web   (then: chess-shorts render-approved)")
+    elif a.cmd == "render-approved":
+        for job in J.list_jobs("approved"):
+            pipeline.render(cfg, job)
     elif a.cmd == "run":
         job = pipeline.draft(cfg, a.line_id, _params(cfg, a))
         _print_script(job)

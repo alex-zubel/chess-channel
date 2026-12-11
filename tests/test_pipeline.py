@@ -163,3 +163,30 @@ def test_import_puzzles(tmp_path, name):
     p = yaml.safe_load(out.read_text())["puzzles"][0]
     assert p["moves"] == ["Qa2", "Rd8#"] and p["side"] == "white" and p["key_ply"] == 1
     assert "backRankMate" in p["themes"] and p["source_url"].endswith("TEST1")
+
+
+# ------------------------------------------------------------ daily schedule
+
+def test_plan_alternates_and_never_repeats(tmp_path, monkeypatch):
+    from chess_shorts import jobs as J
+    from chess_shorts import schedule as S
+    monkeypatch.setattr(J, "JOBS_DIR", tmp_path)
+    picked = S.next_lines(6, "en")
+    kinds = [l.kind for l in picked]
+    assert kinds[:4] == ["trap", "puzzle", "trap", "puzzle"]
+    assert len({l.id for l in picked}) == 6
+    J.new_job(picked[0].id, {"language": "en"})
+    assert picked[0].id not in {l.id for l in S.next_lines(6, "en")}
+
+
+def test_daily_slots_skip_taken(tmp_path, monkeypatch):
+    import datetime as dt
+    from chess_shorts import jobs as J
+    from chess_shorts import schedule as S
+    monkeypatch.setattr(J, "JOBS_DIR", tmp_path)
+    cfg = {"youtube": {"channels": {"en": {"publish_time": "17:00", "timezone": "America/Toronto"}}}}
+    start = dt.date.today() + dt.timedelta(days=2)
+    slots = S.next_slots(cfg, "en", 3, start)
+    assert len(set(slots)) == 3 and all(s.endswith(":00:00Z") for s in slots)
+    J.new_job("mortimer-trap", {"language": "en", "publish_at": slots[0]})
+    assert S.next_slots(cfg, "en", 1, start)[0] == slots[1]

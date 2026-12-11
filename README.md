@@ -50,17 +50,22 @@ chess-shorts run mortimer-trap --auto-approve --duration 30
 # -> jobs/<id>/short.mp4
 ```
 
-## Daily workflow
+## Weekly routine for daily Shorts
+
+One Short a day, prepared once a week:
 
 ```bash
-chess-shorts lines                                   # what's in the book
-chess-shorts draft blackburne-shilling --duration 40 --level beginner --language en --tone energetic
-chess-shorts review-web                              # approve / reject at http://localhost:8765
-#   (or: chess-shorts review   for the terminal)
-chess-shorts render <job-id>
-chess-shorts upload <job-id> --at 2027-01-05T17:00:00Z
-chess-shorts queue
+chess-shorts plan --days 7          # drafts the next 7 unused lines, one per day at 17:00 (channel time)
+chess-shorts review-web             # approve / reject each script at http://localhost:8765
+chess-shorts render-approved        # voice + board + avatar for every approved script
+chess-shorts upload <job-id>        # each upload is scheduled for its own day automatically
+chess-shorts queue                  # status, publish dates, and how many unused lines are left
 ```
+
+Until the YouTube API audit passes, uploads stay private: schedule each one in YouTube
+Studio instead (Visibility > Schedule), using the date `queue` shows.
+
+Single videos still work: `chess-shorts draft <line> ...`, `review`, `render`, `upload --at ISO_TIME`.
 
 Rejecting a script requires a note; the note is fed into the next draft automatically.
 
