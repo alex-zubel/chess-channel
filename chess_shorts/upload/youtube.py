@@ -43,6 +43,20 @@ def authorize(cfg: dict, language: str) -> str:
     return me["items"][0]["snippet"]["title"]
 
 
+DEFAULT_FOOTER = (
+    "Lines checked with the Stockfish engine; stats from real Lichess games.\n"
+    "Yanni is an AI-generated presenter with an AI voice.\n\n"
+    "#chess #chesstraps #shorts"
+)
+
+
+def full_description(script: dict, ch: dict | None = None) -> str:
+    """Script description plus the channel footer (sources + AI-presenter disclosure)."""
+    footer = (ch or {}).get("description_footer", DEFAULT_FOOTER)
+    body = script.get("description", "").strip()
+    return f"{body}\n\n{footer}".strip()[:5000]
+
+
 def upload(cfg: dict, language: str, video: Path, script: dict, publish_at: str | None = None) -> str:
     from googleapiclient.http import MediaFileUpload
 
@@ -62,7 +76,7 @@ def upload(cfg: dict, language: str, video: Path, script: dict, publish_at: str 
     body = {
         "snippet": {
             "title": title,
-            "description": script.get("description", ""),
+            "description": full_description(script, ch),
             "tags": script.get("tags", [])[:15],
             "categoryId": ch.get("category_id", "20"),
             "defaultLanguage": language,

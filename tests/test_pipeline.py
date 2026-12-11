@@ -198,3 +198,10 @@ def test_book_ids_unique():
     d = yaml.safe_load(BOOK.read_text())
     ids = [t["id"] for t in d["traps"]] + [p["id"] for p in d.get("puzzles", [])]
     assert len(ids) == len(set(ids))
+
+
+def test_description_footer_discloses_ai():
+    from chess_shorts.upload.youtube import full_description
+    d = full_description({"description": "Line: 1.e4"}, {})
+    assert d.startswith("Line: 1.e4") and "AI-generated presenter" in d
+    assert full_description({"description": "x"}, {"description_footer": "F"}) == "x\n\nF"
