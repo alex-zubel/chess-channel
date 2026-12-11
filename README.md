@@ -16,7 +16,7 @@ claim outcomes Stockfish does not support or name squares outside the line.
 
 ```bash
 # system tools
-brew install ffmpeg stockfish cairo      # macOS
+brew install ffmpeg stockfish cairo      # macOS (subtitles are drawn in Python, no libass needed)
 sudo apt install ffmpeg stockfish libcairo2   # Ubuntu/Debian (stockfish lands in /usr/games)
 
 python -m venv .venv && source .venv/bin/activate

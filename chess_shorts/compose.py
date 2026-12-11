@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from .board import FONTS, _font
+from .board import _font
 
 W, H = 1080, 1920
 TOP_H = 840
@@ -22,7 +22,7 @@ AVATAR_W = 630                  # presenter column; a 3:4 portrait at 840 tall i
 LOG_X, LOG_Y = 652, 56          # move log position (it is 400 wide)
 TITLE_Y = 600
 TITLE_IN, TITLE_OUT = 0.25, 2.9  # seconds: title fades in, then out
-SUB_BASELINE = 815
+SUB_Y = 712                     # top of the subtitle strip (120 tall) near the bottom of the top panel
 CANVAS = (38, 36, 33)
 
 
@@ -58,46 +58,6 @@ def title_png(text: str, out: Path) -> Path:
     return out
 
 
-def _ass_time(t: float) -> str:
-    h, rem = divmod(max(t, 0), 3600)
-    m, s = divmod(rem, 60)
-    return f"{int(h)}:{int(m):02d}:{s:05.2f}"
-
-
-def subtitles_ass(words: list[dict], out: Path, chunk: int = 3) -> Path:
-    """Short word groups along the bottom of the top panel, one group at a time."""
-    header = f"""[Script Info]
-ScriptType: v4.00+
-PlayResX: {W}
-PlayResY: {H}
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Sub,DejaVu Sans,62,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,1,0,0,0,100,100,0,0,1,6,0,2,60,60,{H - SUB_BASELINE},1
-
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""
-    lines = []
-    for i in range(0, len(words), chunk):
-        group = words[i:i + chunk]
-        nxt = words[i + chunk]["s"] if i + chunk < len(words) else group[-1]["e"] + 0.3
-        text = " ".join(w["w"] for w in group).upper().replace("{", "").replace("}", "")
-        lines.append(f"Dialogue: 0,{_ass_time(group[0]['s'])},{_ass_time(min(nxt, group[-1]['e'] + 0.4))},Sub,,0,0,0,,{text}")
-    out.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
-    return out
-
-
-def _has_subtitles_filter() -> bool:
-    """Burned-in subtitles need an FFmpeg built with libass; skip them (with a note) if missing."""
-    out = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout
-    if " subtitles " in out:
-        return True
-    print("Note: this FFmpeg has no libass, so subtitles are skipped. "
-          "On macOS: brew reinstall ffmpeg (Homebrew builds include libass).")
-    return False
-
-
 def content_box(video: Path, tol: int = 14) -> tuple[int, int, int, int]:
     """(w, h, x, y) of the picture inside any flat-colour padding (HeyGen pads portrait
     photo avatars out to 16:9). Returns the full frame when there is no padding."""
@@ -124,15 +84,13 @@ def content_box(video: Path, tol: int = 14) -> tuple[int, int, int, int]:
     return cw, ch, x0, y0
 
 
-def compose(avatar_mp4: Path, board_mp4: Path, movelog_mov: Path, title: Path, subs: Path, audio_wav: str,
+def compose(avatar_mp4: Path, board_mp4: Path, movelog_mov: Path, title: Path, subs_mov: Path, audio_wav: str,
             out_mp4: Path, duration: float, music: str = "", music_volume: float = 0.08) -> Path:
     cw, ch, cx, cy = content_box(avatar_mp4)
     c = f"0x{CANVAS[0]:02x}{CANVAS[1]:02x}{CANVAS[2]:02x}"
     inputs = ["-f", "lavfi", "-i", f"color=c={c}:s={W}x{H}:r=30:d={duration:.3f}",
               "-i", str(avatar_mp4), "-i", str(board_mp4), "-i", str(movelog_mov),
-              "-loop", "1", "-t", f"{duration:.3f}", "-i", str(title), "-i", audio_wav]
-    subs_path = str(subs).replace("\\", "/").replace(":", r"\:")
-    fonts_path = str(FONTS).replace("\\", "/").replace(":", r"\:")
+              "-loop", "1", "-t", f"{duration:.3f}", "-i", str(title), "-i", str(subs_mov), "-i", audio_wav]
     vf = (
         f"[1:v]crop={cw}:{ch}:{cx}:{cy},split[a1][a2];"
         # background: the same footage, enlarged, blurred and darkened, filling the whole top panel
@@ -146,13 +104,12 @@ def compose(avatar_mp4: Path, board_mp4: Path, movelog_mov: Path, title: Path, s
         f"[4:v]format=rgba,fade=in:st={TITLE_IN}:d=0.35:alpha=1,fade=out:st={TITLE_OUT}:d=0.45:alpha=1[t];"
         f"[c3][t]overlay=x=0:y={TITLE_Y}[c4];"
         f"[2:v]scale={W}:{W}[bd];[c4][bd]overlay=0:{BOARD_Y}:eof_action=repeat[c5];"
-        + (f"[c5]subtitles=filename='{subs_path}':fontsdir='{fonts_path}'[v]" if _has_subtitles_filter()
-           else "[c5]null[v]")
+        f"[c5][5:v]overlay=x=0:y={SUB_Y}:eof_action=pass[v]"
     )
-    audio_in = 5
+    audio_in = 6
     if music:
         inputs += ["-stream_loop", "-1", "-i", music]
-        af = f"[6:a]volume={music_volume}[m];[{audio_in}:a][m]amix=inputs=2:duration=first:dropout_transition=0[aout]"
+        af = f"[7:a]volume={music_volume}[m];[{audio_in}:a][m]amix=inputs=2:duration=first:dropout_transition=0[aout]"
         amap = ["-filter_complex", vf + ";" + af, "-map", "[v]", "-map", "[aout]"]
     else:
         amap = ["-filter_complex", vf, "-map", "[v]", "-map", f"{audio_in}:a"]

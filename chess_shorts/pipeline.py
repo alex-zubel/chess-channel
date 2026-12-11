@@ -11,7 +11,8 @@ from .script.validator import soft_warnings
 from .tactics import all_motifs, line_motifs
 from .avatar import get_avatar
 from .board import BoardRenderer, move_schedule
-from .compose import compose, subtitles_ass, title_png
+from .compose import compose, title_png
+from .subtitles import SubtitleTrack
 from .movelog import MoveLog
 from .engine import analyse_line
 from .lines import get_line
@@ -119,7 +120,7 @@ def render(cfg: dict, job: J.Job, log=print) -> Path:
 
     log(f"[{job.id}] composing ...")
     title = title_png(script["screen_title"], work / "title.png")
-    subs = subtitles_ass(nar.words, work / "subs.ass")
+    subs = SubtitleTrack(nar.words).render(length, work / "subs.mov", fps)
     out = job.path("short.mp4")
     compose(avatar_mp4, board_mp4, movelog_mov, title, subs, nar.audio, out, length,
             rc.get("music", ""), rc.get("music_volume", 0.08))
