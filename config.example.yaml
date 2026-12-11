@@ -11,7 +11,7 @@ claude:
   max_tokens: 8000
 
 elevenlabs:
-  voice_id: ""          # pick a voice in the ElevenLabs library
+  voice_id: y0s2ExEMuum3muUnA6Zd   # "Marcus - Bright, Upbeat and Clear"; any library voice works
   model_id: eleven_multilingual_v2
 
 piper:
