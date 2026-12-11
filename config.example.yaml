@@ -18,9 +18,9 @@ piper:
   model_path: ""        # e.g. voices/en_US-ryan-high.onnx
 
 heygen:
-  # Use either a studio/digital-twin avatar or a talking photo.
-  avatar_id: ""
-  talking_photo_id: ""
+  avatar_id: ""   # look ID of your presenter (HeyGen > Avatars)
+  engine: ""            # blank = HeyGen default (Avatar IV); avatar_iii is cheaper, heygen-avatar-6 newest
+  resolution: 1080p
   background_color: "#f4efe6"
   poll_seconds: 10
   timeout_seconds: 900

@@ -1,8 +1,9 @@
-"""HeyGen: upload our narration audio, render a lip-synced avatar on it, download.
+"""HeyGen (API v3): upload our narration audio, render the presenter lip-synced to it,
+download the result.
 
-We send our own audio (not HeyGen TTS) so the voice is identical whichever avatar
-provider is used. Endpoints follow HeyGen's v2 API; check https://docs.heygen.com
-if a call starts failing, since the API changes.
+We send our own audio (not HeyGen text-to-speech) so the voice is identical whichever
+avatar provider is used. Docs: https://developers.heygen.com (Assets, Create Video,
+Get Video). HeyGen changes its API from time to time; if a call fails, check there.
 """
 from __future__ import annotations
 
@@ -15,68 +16,60 @@ import requests
 from ..config import env
 from . import AVATAR_SIZE
 
-UPLOAD = "https://upload.heygen.com/v1/asset"
-GENERATE = "https://api.heygen.com/v2/video/generate"
-STATUS = "https://api.heygen.com/v1/video_status.get"
+API = "https://api.heygen.com"
 
 
 class HeyGenAvatar:
     def __init__(self, cfg: dict):
         self.cfg = cfg
-        if not (cfg.get("avatar_id") or cfg.get("talking_photo_id")):
-            raise RuntimeError("Set heygen.avatar_id or heygen.talking_photo_id in config.yaml")
+        self.look = cfg.get("avatar_id") or cfg.get("talking_photo_id")
+        if not self.look:
+            raise RuntimeError("Set heygen.avatar_id (the avatar look ID) in config.yaml")
 
-    def _headers(self, content_type="application/json"):
-        return {"X-Api-Key": env("HEYGEN_API_KEY"), "Content-Type": content_type}
+    def _headers(self) -> dict:
+        return {"x-api-key": env("HEYGEN_API_KEY")}
+
+    def _check(self, r: requests.Response, what: str) -> dict:
+        if not r.ok:
+            raise RuntimeError(f"HeyGen {what} failed: HTTP {r.status_code} {r.text[:400]}")
+        return r.json()["data"]
 
     def make_clip(self, audio_wav: str, out_mp4: Path) -> Path:
         mp3 = out_mp4.with_suffix(".upload.mp3")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", audio_wav, "-b:a", "128k", str(mp3)], check=True)
-        r = requests.post(UPLOAD, headers=self._headers("audio/mpeg"), data=mp3.read_bytes(), timeout=120)
-        r.raise_for_status()
-        asset_id = r.json()["data"]["id"]
 
-        # Photo avatars (looks) are accepted as talking photos by some accounts and as
-        # avatars by others, so try the configured form first and fall back to the other.
-        look = self.cfg.get("talking_photo_id") or self.cfg.get("avatar_id")
-        forms = [{"type": "talking_photo", "talking_photo_id": look},
-                 {"type": "avatar", "avatar_id": look, "avatar_style": "normal"}]
-        if not self.cfg.get("talking_photo_id"):
-            forms.reverse()
-        errors = []
-        video_id = None
-        for character in forms:
-            body = {
-                "video_inputs": [{
-                    "character": character,
-                    "voice": {"type": "audio", "audio_asset_id": asset_id},
-                    "background": {"type": "color", "value": self.cfg.get("background_color", "#f4efe6")},
-                }],
-                "dimension": {"width": 1280, "height": 720},
-            }
-            r = requests.post(GENERATE, headers=self._headers(), json=body, timeout=60)
-            if r.ok:
-                video_id = r.json()["data"]["video_id"]
-                break
-            errors.append(f"{character['type']}: HTTP {r.status_code} {r.text[:300]}")
-            if r.status_code not in (400, 404, 422):
-                break
-        if not video_id:
-            raise RuntimeError("HeyGen rejected the render: " + " | ".join(errors))
+        with open(mp3, "rb") as fh:
+            asset = self._check(requests.post(f"{API}/v3/assets", headers=self._headers(),
+                                              files={"file": (mp3.name, fh, "audio/mpeg")}, timeout=120),
+                                "audio upload")
+
+        body = {
+            "type": "avatar",
+            "avatar_id": self.look,
+            "audio_asset_id": asset["asset_id"],
+            "background": {"type": "color", "value": self.cfg.get("background_color", "#f4efe6")},
+            "aspect_ratio": "16:9",
+            "resolution": self.cfg.get("resolution", "1080p"),
+            "title": out_mp4.parent.parent.name,  # the job id
+        }
+        if self.cfg.get("engine"):
+            body["engine"] = {"type": self.cfg["engine"]}
+        video = self._check(requests.post(f"{API}/v3/videos", headers=self._headers(), json=body, timeout=60),
+                            "video request")
+        video_id = video["video_id"]
 
         deadline = time.time() + self.cfg.get("timeout_seconds", 900)
         while time.time() < deadline:
             time.sleep(self.cfg.get("poll_seconds", 10))
-            s = requests.get(STATUS, headers=self._headers(), params={"video_id": video_id}, timeout=30)
-            s.raise_for_status()
-            data = s.json()["data"]
+            data = self._check(requests.get(f"{API}/v3/videos/{video_id}", headers=self._headers(), timeout=30),
+                               "status check")
             if data["status"] == "completed":
                 raw = out_mp4.with_suffix(".heygen.mp4")
                 raw.write_bytes(requests.get(data["video_url"], timeout=300).content)
                 return _fit(raw, out_mp4)
             if data["status"] == "failed":
-                raise RuntimeError(f"HeyGen render failed: {data.get('error')}")
-        raise TimeoutError(f"HeyGen video {video_id} not ready in time")
+                raise RuntimeError(f"HeyGen render failed: {data.get('failure_code')} {data.get('failure_message')}")
+        raise TimeoutError(f"HeyGen video {video_id} not ready after {self.cfg.get('timeout_seconds', 900)}s")
 
 
 def _fit(src: Path, dst: Path) -> Path:
