@@ -1,0 +1,146 @@
+"""chess-shorts command line.
+
+  chess-shorts lines                         list curated traps and puzzles
+  chess-shorts check-book                    verify every line with Stockfish
+  chess-shorts draft mortimer-trap --duration 40 --level beginner --language en
+  chess-shorts queue                         jobs and their status
+  chess-shorts review [JOB]                  approve/edit/reject in the terminal
+  chess-shorts review-web                    approval page at http://localhost:8765
+  chess-shorts render JOB                    voice + board + avatar + compose
+  chess-shorts upload JOB [--at ISO_TIME]    upload to the language's channel
+  chess-shorts auth en                       store the OAuth token for a channel
+  chess-shorts run mortimer-trap --auto-approve   draft + render in one go (testing)
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+
+from . import jobs as J
+from . import pipeline
+from .config import load_config
+from .lines import load_book
+
+
+def _params(cfg, a):
+    return pipeline.default_params(cfg, language=a.language, level=a.level, duration_s=a.duration,
+                                   tone=a.tone, cta=a.cta)
+
+
+def _add_params(p):
+    p.add_argument("line_id")
+    p.add_argument("--language")
+    p.add_argument("--level", choices=["beginner", "intermediate", "advanced"])
+    p.add_argument("--duration", type=int, help="target length in seconds (20-60)")
+    p.add_argument("--tone", choices=["energetic", "calm", "teacher"])
+    p.add_argument("--cta", choices=["subscribe", "lead_magnet", "none"])
+
+
+def _print_script(job: J.Job) -> None:
+    s = job.read_json("script.json")
+    print(f"\n=== {job.id} ===\nTitle:   {s['title']}\nCaption: {s['screen_title']}\n")
+    from .lines import get_line
+    line = get_line(job.source_id)
+    ply = 0
+    for i, b in enumerate(s["beats"]):
+        mv = " ".join(line.moves[ply:ply + int(b["plies"])])
+        ply += int(b["plies"])
+        print(f"  {i + 1}. {b['text']}" + (f"   [{mv}]" if mv else ""))
+    errs = job.read_json("validation.json")["errors"]
+    print("\nValidator: " + ("OK" if not errs else "; ".join(errs)))
+
+
+def cmd_review(cfg, job_id):
+    queue = [J.load_job(job_id)] if job_id else J.list_jobs("drafted")
+    if not queue:
+        print("Nothing waiting for review.")
+    for job in queue:
+        while True:
+            _print_script(job)
+            choice = input("\n[a]pprove  [e]dit in $EDITOR  [r]eject with note  [s]kip > ").strip().lower()
+            if choice == "a":
+                try:
+                    pipeline.approve(job)
+                    print("Approved.")
+                    break
+                except RuntimeError as e:
+                    print(e)
+            elif choice == "e":
+                subprocess.call([os.environ.get("EDITOR", "nano"), str(job.path("script.json"))])
+                pipeline.revalidate(job)
+            elif choice == "r":
+                note = input("What should change? > ").strip()
+                pipeline.reject(job, note)
+                pipeline.draft(cfg, job.source_id, job.params, job=job)
+            elif choice == "s":
+                break
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="chess-shorts")
+    ap.add_argument("--config")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("lines")
+    sub.add_parser("check-book")
+    _add_params(sub.add_parser("draft"))
+    sub.add_parser("queue")
+    sub.add_parser("review").add_argument("job_id", nargs="?")
+    sub.add_parser("review-web").add_argument("--port", type=int, default=8765)
+    sub.add_parser("render").add_argument("job_id")
+    up = sub.add_parser("upload")
+    up.add_argument("job_id")
+    up.add_argument("--at", help="publish time, ISO 8601 e.g. 2027-01-05T17:00:00Z")
+    sub.add_parser("auth").add_argument("language")
+    run = sub.add_parser("run")
+    _add_params(run)
+    run.add_argument("--auto-approve", action="store_true", help="skip human review (testing only)")
+    a = ap.parse_args(argv)
+    cfg = load_config(a.config)
+
+    if a.cmd == "lines":
+        for line in load_book().values():
+            print(f"{line.id:24} {line.kind:7} {line.level:13} {line.name}")
+    elif a.cmd == "check-book":
+        from .engine import verify_book
+        problems = verify_book(list(load_book().values()))
+        print("All lines verified." if not problems else "\n".join(problems))
+        sys.exit(1 if problems else 0)
+    elif a.cmd == "draft":
+        job = pipeline.draft(cfg, a.line_id, _params(cfg, a))
+        _print_script(job)
+        print(f"\nReview with: chess-shorts review {job.id}")
+    elif a.cmd == "queue":
+        for j in J.list_jobs():
+            print(f"{j.status:10} {j.id}" + (f"  https://youtube.com/shorts/{j.youtube_id}" if j.youtube_id else ""))
+    elif a.cmd == "review":
+        cmd_review(cfg, a.job_id)
+    elif a.cmd == "review-web":
+        from .review_web import serve
+        serve(cfg, a.port)
+    elif a.cmd == "render":
+        pipeline.render(cfg, J.load_job(a.job_id))
+    elif a.cmd == "upload":
+        pipeline.publish(cfg, J.load_job(a.job_id), a.at)
+    elif a.cmd == "auth":
+        from .upload.youtube import authorize
+        print("Authorised channel:", authorize(cfg, a.language))
+    elif a.cmd == "run":
+        job = pipeline.draft(cfg, a.line_id, _params(cfg, a))
+        _print_script(job)
+        if not a.auto_approve:
+            cmd_review(cfg, job.id)
+            job = J.load_job(job.id)
+        else:
+            try:
+                pipeline.approve(job, "auto-approved (testing)")
+            except RuntimeError as e:
+                print(f"Not rendered: {e}")
+                return
+        if job.status == "approved":
+            pipeline.render(cfg, job)
+
+
+if __name__ == "__main__":
+    main()

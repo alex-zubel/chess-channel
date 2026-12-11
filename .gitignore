@@ -1,0 +1,8 @@
+.env
+config.yaml
+secrets/
+jobs/
+__pycache__/
+*.pyc
+.venv/
+voices/

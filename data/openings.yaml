@@ -1,0 +1,53 @@
+# Curated lines. Moves come from here (or a puzzle), never from the LLM.
+# key_ply: 0-based index of the move the video is "about" (the mistake or the shot).
+# Every line is checked by `chess-shorts check-book` (legal moves + Stockfish).
+
+traps:
+  - id: mortimer-trap
+    name: Mortimer Trap
+    opening: Ruy Lopez, Berlin (4.d3 Ne7)
+    eco: C65
+    side: black
+    level: beginner
+    moves: [e4, e5, Nf3, Nc6, Bb5, Nf6, d3, Ne7, Nxe5, c6, Bc4, Qa5+, c3, Qxe5]
+    key_ply: 8          # 5.Nxe5? grabs the bait pawn
+    idea: >
+      Black offers the e5 pawn with the odd-looking 4...Ne7. After 5.Nxe5 c6 the
+      bishop must move, and 6...Qa5+ checks the king while attacking the knight on e5.
+      Black wins a knight for a pawn.
+
+  - id: blackburne-shilling
+    name: Blackburne Shilling Gambit
+    opening: Italian Game, 3...Nd4
+    eco: C50
+    side: black
+    level: beginner
+    moves: [e4, e5, Nf3, Nc6, Bc4, Nd4, Nxe5, Qg5, Nxf7, Qxg2, Rf1, Qxe4+, Be2, Nf3#]
+    key_ply: 6          # 4.Nxe5? takes the free pawn
+    idea: >
+      3...Nd4 looks like a blunder that drops e5. If White grabs it with 4.Nxe5,
+      4...Qg5 hits the knight and g2 at once, and greedy play ends in a smothered mate on f3.
+
+  - id: englund-gambit-trap
+    name: Englund Gambit Trap
+    opening: Englund Gambit
+    eco: A40
+    side: black
+    level: beginner
+    moves: [d4, e5, dxe5, Nc6, Nf3, Qe7, Bf4, Qb4+, Bd2, Qxb2, Bc3, Bb4, Qd2, Bxc3, Qxc3, Qc1#]
+    key_ply: 10         # 6.Bc3? looks like it traps the queen
+    idea: >
+      After 5...Qxb2 White plays 6.Bc3, seemingly trapping the queen. 6...Bb4! pins
+      the bishop, and after 7.Qd2 Bxc3 8.Qxc3 the queen lands on c1 with mate.
+
+puzzles:
+  - id: back-rank-basic
+    name: Back-rank mate in one
+    fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1"
+    side: white
+    level: beginner
+    moves: [Rd8#]
+    key_ply: 0
+    idea: >
+      Black's king is boxed in by its own pawns on f7, g7 and h7. The rook slides to
+      the back rank and it is mate.

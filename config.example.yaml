@@ -1,0 +1,51 @@
+# Copy to config.yaml. API keys live in .env, not here.
+
+providers:
+  script: claude        # claude | template (offline, for testing)
+  voice: elevenlabs     # elevenlabs | piper | espeak
+  avatar: heygen        # heygen | static (offline placeholder)
+
+claude:
+  model: claude-sonnet-5-5
+  max_tokens: 2000
+
+elevenlabs:
+  voice_id: ""          # pick a voice in the ElevenLabs library
+  model_id: eleven_multilingual_v2
+
+piper:
+  model_path: ""        # e.g. voices/en_US-ryan-high.onnx
+
+heygen:
+  # Use either a studio/digital-twin avatar or a talking photo.
+  avatar_id: ""
+  talking_photo_id: ""
+  background_color: "#f4efe6"
+  poll_seconds: 10
+  timeout_seconds: 900
+
+static_avatar:
+  image: assets/host.png   # generated on first run if missing
+
+defaults:                  # every value can be overridden per job on the CLI
+  language: en
+  level: beginner          # beginner | intermediate | advanced
+  duration_s: 45
+  tone: energetic          # energetic | calm | teacher
+  cta: subscribe           # subscribe | lead_magnet | none
+  lead_magnet_url: ""
+
+render:
+  fps: 30
+  board_theme: classic     # classic | blue | green (rotated per video if 'rotate')
+  music: ""                # optional path to a royalty-free track
+  music_volume: 0.08
+
+youtube:
+  client_secrets: secrets/client_secret.json
+  channels:                # one OAuth token per language channel
+    en:
+      token_file: secrets/token_en.json
+      category_id: "20"    # Gaming; "27" Education also fits
+      privacy: private     # stays private until the API audit passes
+      synthetic_media: true
