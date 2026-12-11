@@ -9,7 +9,8 @@ from pathlib import Path
 
 from ..config import ROOT
 
-SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube"]
+SCOPES = ["https://www.googleapis.com/auth/youtube.upload",     # upload videos
+          "https://www.googleapis.com/auth/youtube.force-ssl"]  # post the pinned comment, read the channel
 
 
 def _service(client_secrets: Path, token_file: Path):
