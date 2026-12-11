@@ -1,7 +1,11 @@
 # chess-shorts
 
-Automated chess YouTube Shorts: a talking AI presenter on top, an animated board below,
-one opening trap or puzzle per video.
+Automated chess YouTube Shorts for **Yanni Chess** ([@yannichess](https://www.youtube.com/@yannichess)):
+an AI presenter (Yanni) on top, an animated board below, one opening trap or puzzle per day at
+5 pm Toronto time. A non-commercial experiment that follows YouTube policy: AI disclosure on
+every upload, no real-person likeness, no repetitive content.
+
+Full documentation: https://claude.ai/artifact/Hhn4dnAd6q3w5Eg1uADTy4
 
 ```
 topic (curated line) -> Stockfish facts -> Claude script -> validator -> HUMAN APPROVAL
@@ -125,7 +129,13 @@ Each stage is swappable in `config.yaml` -> `providers`:
    locked to private and must be published by hand in YouTube Studio.
 
 Every upload sets `containsSyntheticMedia: true` (YouTube's altered/synthetic content disclosure),
-because the presenter and voice are AI.
+because the presenter and voice are AI, and appends a description footer naming the sources
+(Stockfish, Lichess) and stating that Yanni is an AI-generated presenter. Override the footer
+with `description_footer` under the channel in `config.yaml`.
+
+Set the OAuth consent screen to **In production**; in Testing the token expires after 7 days.
+Pinned comments need the channel verified for advanced features (Studio > Settings > Channel >
+Feature eligibility).
 
 ## Layout
 
@@ -142,12 +152,18 @@ chess_shorts/
   compose.py      1080x1920 layout, caption, burned-in subtitles, music
   review_web.py   local approval page
   upload/youtube.py
-data/openings.yaml
+  schedule.py     daily slots, line rotation, remaining stock
+  lichess.py      opening explorer + puzzle import
+  movelog.py, subtitles.py, fonts.py   overlays
+data/openings.yaml          30 traps
+data/puzzles_lichess.yaml   54 puzzles (Lichess, CC0)
+assets/brand/               profile picture, banner, 3D pieces
+assets/fonts/               DejaVu Sans, Montserrat, Inter (+ licenses)
 jobs/<job-id>/    job.json, facts.json, script.json, narration.json, work/, short.mp4
 ```
 
-## Status
+## Status (Dec 11, 2026)
 
-Tested end to end with the offline providers. The Claude, ElevenLabs, HeyGen and YouTube calls
-follow each vendor's documented API but have not yet run with live keys; expect small fixes on
-first live use (HeyGen's API in particular changes often).
+Runs end to end with live Claude, ElevenLabs, HeyGen and Lichess keys on the Mac; 102 tests pass.
+The first Short is live (https://youtube.com/shorts/LAhjgvdcXMA, uploaded by hand). API uploads
+wait on the Google Cloud OAuth setup and the YouTube API audit.
